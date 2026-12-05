@@ -67,7 +67,6 @@ nav:
       - CLI: cli.md
   - How it works: how-it-works.md
   - Limitations: limitations.md
-  - "Case study: Flink operator": flink-case-study.md
   - Reference:
       - Maven goals: reference/maven-goals.md
       - API (javadoc): reference/api.md

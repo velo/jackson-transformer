@@ -6,6 +6,9 @@ library, a CLI, a Maven extension and plugin, Gradle settings and project plugin
 It can also run your existing unit tests against the transformed classes to prove the result
 works.
 
+It exists so a library can support both Jackson majors without maintaining two code bases: build
+against one, publish the normal jar plus a classifier jar for the other.
+
 **Documentation: <https://velo.github.io/jackson-transformer/>**
 
 There is nothing to configure: a project on Jackson 2 gets a `jackson3` jar, a project on
@@ -149,8 +152,7 @@ when the direction cannot be detected.
 ## Limitations
 
 Anything the transformer cannot rewrite is reported by the link check instead of being guessed.
-See [Limitations](https://velo.github.io/jackson-transformer/latest/limitations/) and the
-[Flink case study](https://velo.github.io/jackson-transformer/latest/flink-case-study/).
+See [Limitations](https://velo.github.io/jackson-transformer/latest/limitations/).
 
 ## Building
 

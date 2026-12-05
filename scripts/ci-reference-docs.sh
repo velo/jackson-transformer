@@ -9,10 +9,18 @@ readonly REPO_ROOT
 
 main() {
   if [[ "${1:-}" == '-h' || "${1:-}" == '--help' ]]; then
-    echo "Usage: $(basename "$0")"
+    echo "Usage: $(basename "$0") [collect]"
     echo "Builds the reactor and copies the javadoc into ${REPO_ROOT}/docs/api."
+    echo "With collect, only copies javadoc that CI already built."
     exit 0
   fi
+  if [[ "${1:-}" != 'collect' ]]; then
+    build
+  fi
+  collect
+}
+
+build() {
   local mvnw="${REPO_ROOT}/mvnw"
   local gradle_build="${REPO_ROOT}/jackson-transformer-gradle-plugin"
 
@@ -23,7 +31,10 @@ main() {
   "${mvnw}" -B -q -o -f "${REPO_ROOT}/jackson-transformer-ant/pom.xml" \
     org.apache.maven.plugins:maven-javadoc-plugin:javadoc
   "${gradle_build}/gradlew" -q -p "${gradle_build}" javadoc
+}
 
+collect() {
+  local gradle_build="${REPO_ROOT}/jackson-transformer-gradle-plugin"
   local api="${REPO_ROOT}/docs/api"
   mkdir -p "${api}"
   cp -r "${REPO_ROOT}/jackson-transformer-core/target/reports/apidocs" \

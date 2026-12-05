@@ -45,11 +45,14 @@ public class JacksonTransformerLifecycleParticipant extends AbstractMavenLifecyc
     } else if (!plugin.getExecutions().isEmpty()) {
       return;
     }
-    plugin.addExecution(execution("transform", "package"));
-    plugin.addExecution(execution("test", "verify"));
+    var pluginConfiguration = (Xpp3Dom) plugin.getConfiguration();
+    plugin.addExecution(execution("transform", "package", pluginConfiguration));
+    plugin.addExecution(execution("test", "verify", pluginConfiguration));
   }
 
-  private static PluginExecution execution(String goal, String phase) {
+  /// Maven merged the plugin's `<configuration>` into its executions before this runs, so merge it
+  // here.
+  private static PluginExecution execution(String goal, String phase, Xpp3Dom pluginConfiguration) {
     var execution = new PluginExecution();
     execution.setId("jackson-transformer-" + goal);
     execution.setPhase(phase);
@@ -58,7 +61,10 @@ public class JacksonTransformerLifecycleParticipant extends AbstractMavenLifecyc
     var skipWithoutJackson = new Xpp3Dom("skipWithoutJackson");
     skipWithoutJackson.setValue("true");
     configuration.addChild(skipWithoutJackson);
-    execution.setConfiguration(configuration);
+    execution.setConfiguration(
+        pluginConfiguration == null
+            ? configuration
+            : Xpp3Dom.mergeXpp3Dom(configuration, new Xpp3Dom(pluginConfiguration)));
     return execution;
   }
 

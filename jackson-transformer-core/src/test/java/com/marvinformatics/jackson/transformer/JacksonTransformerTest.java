@@ -182,14 +182,11 @@ class JacksonTransformerTest {
 
   @Test
   void given_slashSeparatedGlob_when_matched_then_coversThePackagesAndNestedClasses() {
-    var underTest = JacksonTransformer.glob("org/apache/flink/**/CrdCompatibilityChecker*");
+    var underTest = JacksonTransformer.glob("com/example/**/LegacyChecker*");
 
-    assertThat(
-            underTest.matcher("org.apache.flink.api.validation.CrdCompatibilityChecker").matches())
-        .isTrue();
-    assertThat(underTest.matcher("org.apache.flink.api.CrdCompatibilityChecker$1").matches())
-        .isTrue();
-    assertThat(underTest.matcher("org.apache.flink.api.Other").matches()).isFalse();
+    assertThat(underTest.matcher("com.example.api.validation.LegacyChecker").matches()).isTrue();
+    assertThat(underTest.matcher("com.example.api.LegacyChecker$1").matches()).isTrue();
+    assertThat(underTest.matcher("com.example.api.Other").matches()).isFalse();
   }
 
   private static JacksonTransformer transformer(List<String> excludes) {
