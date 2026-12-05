@@ -1,10 +1,9 @@
 package com.marvinformatics.jackson.transformer.gradle;
 
-import com.marvinformatics.jackson.transformer.ClasspathSwap;
 import com.marvinformatics.jackson.transformer.Direction;
-import com.marvinformatics.jackson.transformer.JacksonArtifacts;
 import com.marvinformatics.jackson.transformer.DirectionDetector;
 import com.marvinformatics.jackson.transformer.DirectionDetector.Coordinate;
+import com.marvinformatics.jackson.transformer.JacksonArtifacts;
 import com.marvinformatics.jackson.transformer.TransformSettings;
 import java.util.ArrayDeque;
 import java.util.HashSet;
@@ -45,14 +44,14 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
             project
                 .getProviders()
                 .gradleProperty("jackson-transformer.excludes")
-                .map(TransformSettings::split)
+                .map(TransformSettings::splitCommaSeparatedNonBlank)
                 .orElse(List.of()));
-    var defaults = TransformSettings.defaults();
+    var defaults = TransformSettings.createWithDefaults();
     extension.getJackson2Defaults().convention(defaults.jackson2Defaults());
     extension.getFailOnLinkError().convention(defaults.failOnLinkError());
     extension
         .getJacksonVersion()
-        .convention(extension.getTo().map(to -> TransformSettings.defaultJacksonVersion(Direction.of(to))));
+        .convention(extension.getTo().map(to -> Direction.of(to).readDefaultJacksonVersion()));
     extension
         .getClassifier()
         .convention(extension.getTo().map(to -> Direction.of(to).defaultClassifier()));
@@ -195,8 +194,14 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
               if (!(substitution.getRequested() instanceof ModuleComponentSelector requested)) {
                 return;
               }
-              ClasspathSwap.substitute(Direction.of(extension.getTo().get()), requested.getGroup(), requested.getModule())
-                  .ifPresent(module -> substitution.useTarget(module + ":" + extension.getJacksonVersion().get()));
+              JacksonArtifacts.findTargetModule(
+                      Direction.of(extension.getTo().get()),
+                      requested.getGroup(),
+                      requested.getModule())
+                  .ifPresent(
+                      module ->
+                          substitution.useTarget(
+                              module + ":" + extension.getJacksonVersion().get()));
             });
     return configuration;
   }

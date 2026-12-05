@@ -45,25 +45,3 @@ The tests must run on the JUnit Platform (JUnit 5 or 6). `includes` and `testExc
 test class name regular expressions, for a test that cannot run against the other major.
 
 Every goal and parameter is listed in the [goal reference](reference/maven-goals.md).
-
-## ASM version
-
-The plugin depends on ASM like any library, without shading or relocating it. When another
-plugin or extension in the build needs a different ASM, override it in the plugin's own
-dependencies:
-
-```xml
-<plugin>
-  <groupId>com.marvinformatics.jackson</groupId>
-  <artifactId>jackson-transformer-maven-plugin</artifactId>
-  <version>VERSION</version>
-  <dependencies>
-    <dependency>
-      <groupId>org.ow2.asm</groupId>
-      <artifactId>asm</artifactId>
-      <version>9.9</version>
-    </dependency>
-    <!-- likewise asm-commons, asm-tree and asm-analysis -->
-  </dependencies>
-</plugin>
-```

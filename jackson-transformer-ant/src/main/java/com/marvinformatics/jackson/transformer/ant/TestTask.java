@@ -1,8 +1,8 @@
 package com.marvinformatics.jackson.transformer.ant;
 
 import com.marvinformatics.jackson.transformer.ClasspathSwap;
-import com.marvinformatics.jackson.transformer.JacksonTransformation.Goal;
 import com.marvinformatics.jackson.transformer.TestPlan;
+import com.marvinformatics.jackson.transformer.TestSettings;
 import com.marvinformatics.jackson.transformer.TransformSettings;
 import java.io.File;
 import java.io.IOException;
@@ -25,6 +25,9 @@ public class TestTask extends AbstractJacksonTask {
   private File classes;
   private File testClasses;
   private File workDir;
+  private List<String> includes = List.of();
+  private List<String> testExcludes = List.of();
+  private String argLine;
 
   public void setClasses(File classes) {
     this.classes = classes;
@@ -41,43 +44,51 @@ public class TestTask extends AbstractJacksonTask {
 
   /// Comma-separated class name regular expressions of the tests to run.
   public void setIncludes(String includes) {
-    settings.includes(TransformSettings.split(includes));
+    this.includes = TransformSettings.splitCommaSeparatedNonBlank(includes);
   }
 
   /// Comma-separated class name regular expressions of tests not to run.
   public void setTestExcludes(String testExcludes) {
-    settings.testExcludes(TransformSettings.split(testExcludes));
+    this.testExcludes = TransformSettings.splitCommaSeparatedNonBlank(testExcludes);
   }
 
   public void setArgLine(String argLine) {
-    settings.argLine(argLine);
+    this.argLine = argLine;
   }
 
   @Override
-  public void execute() {
+  void executeTask() {
     if (classes == null || testClasses == null) {
-      throw new BuildException("classes and testclasses are required", getLocation());
+      throw createBuildException("classes and testclasses are required");
     }
-    var found = target(Goal.TEST, classes, testClasses);
-    if (found.isEmpty()) {
+    var testSettings = new TestSettings(false, includes, testExcludes, argLine);
+    var transformation =
+        createBuildToolFacade(classes).resolveTestTarget(testSettings, testClasses.toPath());
+    if (transformation.isEmpty()) {
       return;
     }
-    var target = found.get();
-    var work =
+    var target = transformation.get().target();
+    var workDirectory =
         workDir != null
             ? workDir.toPath()
-            : target.workDirectory(getProject().getBaseDir().toPath().resolve("build"));
+            : target.resolveWorkDirectory(getProject().getBaseDir().toPath().resolve("build"));
     var dependencies =
-        ClasspathSwap.combineTargetAndSourceClasspaths(target, projectEntries(), targets(target));
+        new ClasspathSwap(target.direction(), readProjectClasspath())
+            .prependTargetJacksonToClasspath(requireTargetClasspathEntries(target));
     if (dependencies.stream().noneMatch(TestTask::hasLauncher)) {
-      throw new BuildException(
-          "Put junit-platform-launcher, in your JUnit version, on the classpath", getLocation());
+      throw createBuildException(
+          "Put junit-platform-launcher, in your JUnit version, on the classpath");
     }
     var plan =
         transformation
-            .test(target, classes.toPath(), work, dependencies, List.of(runnerJar()))
-            .orThrow(this::failure)
-            .orElseThrow();
+            .get()
+            .transformAndPlanTests(
+                testSettings,
+                classes.toPath(),
+                testClasses.toPath(),
+                workDirectory,
+                dependencies,
+                List.of(runnerJar()));
     var java = new Java(this);
     java.setFork(true);
     java.setFailonerror(true);
@@ -87,7 +98,7 @@ public class TestTask extends AbstractJacksonTask {
     if (!plan.argLine().isEmpty()) {
       java.createJvmarg().setLine(plan.argLine());
     }
-    plan.arguments().forEach(a -> java.createArg().setValue(a));
+    plan.runnerArguments().forEach(a -> java.createArg().setValue(a));
     java.execute();
   }
 

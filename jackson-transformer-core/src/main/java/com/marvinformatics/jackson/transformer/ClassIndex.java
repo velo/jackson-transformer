@@ -181,19 +181,20 @@ final class ClassIndex implements AutoCloseable {
     return seen;
   }
 
-  /// Resolves a method the way the JVM does: superclass chain first, then superinterfaces.
   Lookup<Member> resolveMethod(String owner, String name, String descriptor) {
-    return resolve(owner, i -> i.method(name, descriptor));
+    return resolveMember(owner, i -> i.method(name, descriptor));
   }
 
   Lookup<Member> resolveField(String owner, String name, String descriptor) {
-    return resolve(owner, i -> i.field(name, descriptor));
+    return resolveMember(owner, i -> i.field(name, descriptor));
   }
 
-  private Lookup<Member> resolve(String owner, Function<ClassInfo, Optional<Member>> member) {
+  /// Resolves a member the way the JVM does: superclass chain first, then superinterfaces.
+  private Lookup<Member> resolveMember(
+      String owner, Function<ClassInfo, Optional<Member>> findDeclaredMember) {
     var unknown = new String[1];
     for (var type : hierarchy(owner, unknown)) {
-      var hit = find(type).flatMap(member);
+      var hit = find(type).flatMap(findDeclaredMember);
       if (hit.isPresent()) {
         return Lookup.found(hit.get());
       }

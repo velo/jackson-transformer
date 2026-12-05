@@ -14,11 +14,11 @@ public record ClasspathEntry(Path file, List<Coordinate> coordinates) {
     return new ClasspathEntry(file, List.of(coordinate));
   }
 
-  public static ClasspathEntry read(Path file) {
+  public static ClasspathEntry ofDetectedCoordinates(Path file) {
     return new ClasspathEntry(file, DirectionDetector.coordinatesOf(file));
   }
 
-  String key() {
+  String getGroupArtifactOrPath() {
     return coordinates.isEmpty()
         ? String.valueOf(file)
         : coordinates.get(0).groupId() + ":" + coordinates.get(0).artifactId();

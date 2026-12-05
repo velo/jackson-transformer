@@ -8,36 +8,30 @@ import java.util.List;
 public record BuildContext(
     List<Coordinate> dependencies,
     Path detectionClasses,
-    Path testClasses,
-    Path baseDirectory,
-    String failOnLinkErrorOff,
+    Path logRelativeDirectory,
+    String disableLinkFailureHint,
     BuildLog log) {
 
   public BuildContext {
     dependencies = List.copyOf(dependencies);
   }
 
-  public static BuildContext of(String failOnLinkErrorOff, BuildLog log) {
-    return new BuildContext(List.of(), null, null, null, failOnLinkErrorOff, log);
+  public static BuildContext of(String disableLinkFailureHint, BuildLog log) {
+    return new BuildContext(List.of(), null, null, disableLinkFailureHint, log);
   }
 
   public BuildContext withDependencies(List<Coordinate> dependencies) {
     return new BuildContext(
-        dependencies, detectionClasses, testClasses, baseDirectory, failOnLinkErrorOff, log);
+        dependencies, detectionClasses, logRelativeDirectory, disableLinkFailureHint, log);
   }
 
-  public BuildContext withDetectionClasses(Path classes) {
+  public BuildContext withDetectionClasses(Path detectionClasses) {
     return new BuildContext(
-        dependencies, classes, testClasses, baseDirectory, failOnLinkErrorOff, log);
+        dependencies, detectionClasses, logRelativeDirectory, disableLinkFailureHint, log);
   }
 
-  public BuildContext withTestClasses(Path classes) {
+  public BuildContext withLogRelativeDirectory(Path logRelativeDirectory) {
     return new BuildContext(
-        dependencies, detectionClasses, classes, baseDirectory, failOnLinkErrorOff, log);
-  }
-
-  public BuildContext withBaseDirectory(Path directory) {
-    return new BuildContext(
-        dependencies, detectionClasses, testClasses, directory, failOnLinkErrorOff, log);
+        dependencies, detectionClasses, logRelativeDirectory, disableLinkFailureHint, log);
   }
 }

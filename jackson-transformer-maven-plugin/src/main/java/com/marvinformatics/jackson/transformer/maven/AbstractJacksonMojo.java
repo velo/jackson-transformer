@@ -2,18 +2,16 @@ package com.marvinformatics.jackson.transformer.maven;
 
 import com.marvinformatics.jackson.transformer.BuildContext;
 import com.marvinformatics.jackson.transformer.BuildLog.Level;
+import com.marvinformatics.jackson.transformer.BuildToolFacade;
 import com.marvinformatics.jackson.transformer.ClasspathEntry;
 import com.marvinformatics.jackson.transformer.ClasspathSwap;
 import com.marvinformatics.jackson.transformer.DirectionDetector.Coordinate;
-import com.marvinformatics.jackson.transformer.JacksonTransformation;
-import com.marvinformatics.jackson.transformer.JacksonTransformation.Goal;
-import com.marvinformatics.jackson.transformer.Target;
+import com.marvinformatics.jackson.transformer.TargetJackson;
 import com.marvinformatics.jackson.transformer.TransformSettings;
-import java.nio.file.Path;
+import com.marvinformatics.jackson.transformer.TransformationFailedException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.Optional;
 import javax.inject.Inject;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.plugin.AbstractMojo;
@@ -27,6 +25,7 @@ import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.collection.CollectRequest;
 import org.eclipse.aether.graph.Dependency;
 import org.eclipse.aether.repository.RemoteRepository;
+import org.eclipse.aether.resolution.ArtifactResult;
 import org.eclipse.aether.resolution.DependencyRequest;
 import org.eclipse.aether.resolution.DependencyResolutionException;
 import org.eclipse.aether.util.artifact.JavaScopes;
@@ -57,7 +56,7 @@ abstract class AbstractJacksonMojo extends AbstractMojo {
   /** Fail the build when the link check finds an error. */
   @Parameter(
       property = "jackson-transformer.failOnLinkError",
-      defaultValue = TransformSettings.FAIL_ON_LINK_ERROR)
+      defaultValue = TransformSettings.DEFAULT_FAIL_ON_LINK_ERROR)
   boolean failOnLinkError;
 
   /** Skip this goal. */
@@ -82,60 +81,55 @@ abstract class AbstractJacksonMojo extends AbstractMojo {
 
   @Inject RepositorySystem repositorySystem;
 
-  JacksonTransformation transformation;
+  @Override
+  public final void execute() throws MojoExecutionException, MojoFailureException {
+    try {
+      executeGoal();
+    } catch (TransformationFailedException e) {
+      throw new MojoFailureException(e.getMessage(), e);
+    }
+  }
 
-  Optional<Target> target(Goal goal, TransformSettings.Builder settings)
-      throws MojoFailureException {
+  abstract void executeGoal() throws MojoExecutionException, MojoFailureException;
+
+  BuildToolFacade createBuildToolFacade(TransformSettings.Builder goalSettingsBuilder) {
     var dependencies =
         project.getArtifacts().stream()
             .filter(a -> !Artifact.SCOPE_TEST.equals(a.getScope()))
-            .map(AbstractJacksonMojo::coordinate)
+            .map(AbstractJacksonMojo::toCoordinate)
             .toList();
-    var context =
+    var buildContext =
         BuildContext.of("failOnLinkError=false", this::log)
             .withDependencies(dependencies)
-            .withTestClasses(Path.of(project.getBuild().getTestOutputDirectory()))
-            .withBaseDirectory(project.getBasedir().toPath());
-    transformation =
-        new JacksonTransformation(
-            settings
-                .to(to)
-                .jacksonVersion(jacksonVersion)
-                .excludes(excludes)
-                .jackson2Defaults(jackson2Defaults)
-                .failOnLinkError(failOnLinkError)
-                .skip(skip)
-                .skipWithoutJackson(skipWithoutJackson)
-                .build(),
-            context);
-    return transformation.target(goal).orThrow(MojoFailureException::new);
+            .withLogRelativeDirectory(project.getBasedir().toPath());
+    return new BuildToolFacade(
+        goalSettingsBuilder
+            .targetJackson(to)
+            .targetJacksonVersion(jacksonVersion)
+            .excludes(excludes)
+            .jackson2Defaults(jackson2Defaults)
+            .failOnLinkError(failOnLinkError)
+            .skipAll(skip)
+            .skipWithoutJackson(skipWithoutJackson)
+            .build(),
+        buildContext);
   }
 
-  List<Path> swappedClasspath(Target target, Collection<Artifact> artifacts)
-      throws MojoExecutionException {
-    return targetClasspath(target, artifacts, false);
-  }
-
-  /// The target-major counterparts ahead of the dependencies, which keep their source major.
-  List<Path> combineTargetAndSourceClasspaths(Target target, Collection<Artifact> artifacts)
-      throws MojoExecutionException {
-    return targetClasspath(target, artifacts, true);
-  }
-
-  private List<Path> targetClasspath(
-      Target target, Collection<Artifact> artifacts, boolean keepSource)
-      throws MojoExecutionException {
-    var entries =
+  ClasspathSwap createClasspathSwap(TargetJackson target, Collection<Artifact> artifacts) {
+    var projectEntries =
         artifacts.stream()
             .map(
                 a ->
                     ClasspathEntry.of(
-                        coordinate(a), a.getFile() == null ? null : a.getFile().toPath()))
+                        toCoordinate(a), a.getFile() == null ? null : a.getFile().toPath()))
             .toList();
-    var swap = ClasspathSwap.of(target.direction(), entries, keepSource);
-    return swap.classpath(
-        resolve(
-            swap.targetModules().stream().map(m -> m + ":" + target.jacksonVersion()).toList()));
+    return new ClasspathSwap(target.direction(), projectEntries);
+  }
+
+  List<ClasspathEntry> resolveTargetJacksonEntries(ClasspathSwap swap, TargetJackson target)
+      throws MojoExecutionException {
+    return resolve(
+        swap.targetModules().stream().map(m -> m + ":" + target.jacksonVersion()).toList());
   }
 
   List<ClasspathEntry> resolve(List<String> coordinates) throws MojoExecutionException {
@@ -149,7 +143,7 @@ abstract class AbstractJacksonMojo extends AbstractMojo {
           .resolveDependencies(repositorySession, new DependencyRequest(collect, null))
           .getArtifactResults()
           .stream()
-          .map(r -> r.getArtifact())
+          .map(ArtifactResult::getArtifact)
           .map(
               a ->
                   ClasspathEntry.of(
@@ -161,7 +155,7 @@ abstract class AbstractJacksonMojo extends AbstractMojo {
     }
   }
 
-  private static Coordinate coordinate(Artifact artifact) {
+  private static Coordinate toCoordinate(Artifact artifact) {
     return new Coordinate(artifact.getGroupId(), artifact.getArtifactId(), artifact.getVersion());
   }
 

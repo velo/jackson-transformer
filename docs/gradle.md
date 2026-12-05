@@ -51,9 +51,9 @@ The [javadoc](reference/api.md) documents the extension and the task types.
 
 ## ASM version
 
-The plugin depends on ASM like any library, without shading or relocating it. When another
-plugin on the build classpath needs a different ASM, constrain it where the plugin is loaded,
-in `settings.gradle.kts` for the settings plugin or the root `build.gradle.kts` otherwise:
+The plugin depends on ASM like any other library. It does not shade or relocate it. If another
+plugin on the build classpath needs a different ASM version, constrain it where the plugin is
+loaded: `settings.gradle.kts` for the settings plugin, otherwise the root `build.gradle.kts`:
 
 ```kotlin
 buildscript {

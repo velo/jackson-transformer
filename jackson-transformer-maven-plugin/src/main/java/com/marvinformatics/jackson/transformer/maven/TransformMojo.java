@@ -1,12 +1,10 @@
 package com.marvinformatics.jackson.transformer.maven;
 
-import com.marvinformatics.jackson.transformer.JacksonTransformation.Goal;
 import com.marvinformatics.jackson.transformer.TransformSettings;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.inject.Inject;
 import org.apache.maven.plugin.MojoExecutionException;
-import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
@@ -28,11 +26,14 @@ public class TransformMojo extends AbstractJacksonMojo {
   @Inject MavenProjectHelper projectHelper;
 
   @Override
-  public void execute() throws MojoExecutionException, MojoFailureException {
-    var target = target(Goal.TRANSFORM, TransformSettings.builder().classifier(classifier));
-    if (target.isEmpty()) {
+  void executeGoal() throws MojoExecutionException {
+    var transformation =
+        createBuildToolFacade(TransformSettings.builder().classifier(classifier))
+            .resolveTransformTarget();
+    if (transformation.isEmpty()) {
       return;
     }
+    var target = transformation.get().target();
     var main = project.getArtifact().getFile();
     if (main == null || !main.isFile()) {
       throw new MojoExecutionException(
@@ -40,13 +41,12 @@ public class TransformMojo extends AbstractJacksonMojo {
     }
     var output =
         Path.of(project.getBuild().getDirectory())
-            .resolve(project.getBuild().getFinalName() + "-" + target.get().classifier() + ".jar");
-    var classpath = swappedClasspath(target.get(), project.getArtifacts());
-    transformation
-        .transform(target.get().direction(), main.toPath(), output, classpath)
-        .orThrow(MojoFailureException::new);
+            .resolve(project.getBuild().getFinalName() + "-" + target.classifier() + ".jar");
+    var swap = createClasspathSwap(target, project.getArtifacts());
+    var linkClasspath = swap.swapJacksonOnClasspath(resolveTargetJacksonEntries(swap, target));
+    transformation.get().transform(main.toPath(), output, linkClasspath);
     if (Files.isRegularFile(output)) {
-      projectHelper.attachArtifact(project, "jar", target.get().classifier(), output.toFile());
+      projectHelper.attachArtifact(project, "jar", target.classifier(), output.toFile());
     }
   }
 }

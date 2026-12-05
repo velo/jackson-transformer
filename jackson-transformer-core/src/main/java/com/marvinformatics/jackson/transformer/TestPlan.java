@@ -3,41 +3,40 @@ package com.marvinformatics.jackson.transformer;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
 /// The forked `jackson-transformer-junit-runner` JVM that runs the transformed tests.
-public record TestPlan(List<Path> classpath, String argLine, List<String> arguments) {
+public record TestPlan(List<Path> classpath, String argLine, List<String> runnerArguments) {
 
   public static final String MAIN_CLASS =
       "com.marvinformatics.jackson.transformer.junit.TransformedTestRunner";
 
   public TestPlan {
     classpath = List.copyOf(classpath);
-    arguments = List.copyOf(arguments);
+    runnerArguments = List.copyOf(runnerArguments);
   }
 
-  public List<String> command(Path argFile) {
+  public List<String> writeClasspathArgFileAndBuildJavaCommand(Path classpathArgFile) {
     try {
-      Files.write(argFile, List.of("-cp", quote(classpathString())), StandardCharsets.UTF_8);
+      Files.write(classpathArgFile, List.of("-cp", quote(joinDistinctClasspathEntries())));
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
-    var command = new ArrayList<String>();
-    command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
+    var javaCommand = new ArrayList<String>();
+    javaCommand.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
     if (!argLine.isEmpty()) {
-      command.addAll(List.of(argLine.split("\\s+")));
+      javaCommand.addAll(List.of(argLine.split("\\s+")));
     }
-    command.add("@" + argFile);
-    command.add(MAIN_CLASS);
-    command.addAll(arguments);
-    return command;
+    javaCommand.add("@" + classpathArgFile);
+    javaCommand.add(MAIN_CLASS);
+    javaCommand.addAll(runnerArguments);
+    return javaCommand;
   }
 
-  private String classpathString() {
+  private String joinDistinctClasspathEntries() {
     return String.join(
         File.pathSeparator, classpath.stream().map(Path::toString).distinct().toList());
   }

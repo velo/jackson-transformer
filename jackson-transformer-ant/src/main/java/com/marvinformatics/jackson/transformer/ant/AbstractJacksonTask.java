@@ -2,15 +2,14 @@ package com.marvinformatics.jackson.transformer.ant;
 
 import com.marvinformatics.jackson.transformer.BuildContext;
 import com.marvinformatics.jackson.transformer.BuildLog.Level;
+import com.marvinformatics.jackson.transformer.BuildToolFacade;
 import com.marvinformatics.jackson.transformer.ClasspathEntry;
-import com.marvinformatics.jackson.transformer.JacksonTransformation;
-import com.marvinformatics.jackson.transformer.JacksonTransformation.Goal;
-import com.marvinformatics.jackson.transformer.Target;
+import com.marvinformatics.jackson.transformer.TargetJackson;
 import com.marvinformatics.jackson.transformer.TransformSettings;
+import com.marvinformatics.jackson.transformer.TransformationFailedException;
 import java.io.File;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Optional;
 import org.apache.tools.ant.BuildException;
 import org.apache.tools.ant.Project;
 import org.apache.tools.ant.Task;
@@ -19,14 +18,13 @@ import org.apache.tools.ant.types.Reference;
 
 abstract class AbstractJacksonTask extends Task {
 
-  final TransformSettings.Builder settings = TransformSettings.builder();
+  final TransformSettings.Builder settingsBuilder = TransformSettings.builder();
   private Path classpath;
   private Path targetClasspath;
-  JacksonTransformation transformation;
 
   /// Target Jackson major, `3` or `2`; detected when unset.
   public void setTo(String to) {
-    settings.to(to);
+    settingsBuilder.targetJackson(to);
   }
 
   /// The project's own classpath: it decides the direction, and its non-Jackson jars back the link
@@ -56,44 +54,53 @@ abstract class AbstractJacksonTask extends Task {
 
   /// Comma-separated class name globs whose link errors only warn.
   public void setExcludes(String excludes) {
-    settings.excludes(TransformSettings.split(excludes));
+    settingsBuilder.excludes(TransformSettings.splitCommaSeparatedNonBlank(excludes));
   }
 
   public void setJackson2Defaults(boolean jackson2Defaults) {
-    settings.jackson2Defaults(jackson2Defaults);
+    settingsBuilder.jackson2Defaults(jackson2Defaults);
   }
 
   public void setFailOnLinkError(boolean failOnLinkError) {
-    settings.failOnLinkError(failOnLinkError);
+    settingsBuilder.failOnLinkError(failOnLinkError);
   }
 
-  Optional<Target> target(Goal goal, File classes, File testClasses) {
-    var context =
+  @Override
+  public final void execute() {
+    try {
+      executeTask();
+    } catch (TransformationFailedException e) {
+      throw new BuildException(e.getMessage(), e, getLocation());
+    }
+  }
+
+  abstract void executeTask();
+
+  BuildToolFacade createBuildToolFacade(File detectionClasses) {
+    var buildContext =
         BuildContext.of("failonlinkerror=\"false\"", this::log)
             .withDependencies(
-                entries(classpath).stream().flatMap(e -> e.coordinates().stream()).toList())
-            .withDetectionClasses(classes.toPath())
-            .withTestClasses(testClasses == null ? null : testClasses.toPath())
-            .withBaseDirectory(getProject().getBaseDir().toPath());
-    transformation = new JacksonTransformation(settings.build(), context);
-    return transformation.target(goal).orThrow(this::failure);
+                readProjectClasspath().stream().flatMap(e -> e.coordinates().stream()).toList())
+            .withDetectionClasses(detectionClasses.toPath())
+            .withLogRelativeDirectory(getProject().getBaseDir().toPath());
+    return new BuildToolFacade(settingsBuilder.build(), buildContext);
   }
 
-  List<ClasspathEntry> projectEntries() {
-    return entries(classpath);
+  List<ClasspathEntry> readProjectClasspath() {
+    return readClasspathEntries(classpath);
   }
 
-  List<ClasspathEntry> targets(Target target) {
+  List<ClasspathEntry> requireTargetClasspathEntries(TargetJackson target) {
     if (targetClasspath == null) {
-      throw failure(
+      throw createBuildException(
           "Set targetclasspath to the "
               + target.direction().defaultClassifier()
               + " jars (jackson-databind and the modules you use), e.g. from ivy:cachepath");
     }
-    return entries(targetClasspath);
+    return readClasspathEntries(targetClasspath);
   }
 
-  BuildException failure(String message) {
+  BuildException createBuildException(String message) {
     return new BuildException(message, getLocation());
   }
 
@@ -107,9 +114,11 @@ abstract class AbstractJacksonTask extends Task {
         });
   }
 
-  private static List<ClasspathEntry> entries(Path path) {
-    return path == null
+  private static List<ClasspathEntry> readClasspathEntries(Path antClasspath) {
+    return antClasspath == null
         ? List.of()
-        : Arrays.stream(path.list()).map(f -> ClasspathEntry.read(new File(f).toPath())).toList();
+        : Arrays.stream(antClasspath.list())
+            .map(f -> ClasspathEntry.ofDetectedCoordinates(new File(f).toPath()))
+            .toList();
   }
 }

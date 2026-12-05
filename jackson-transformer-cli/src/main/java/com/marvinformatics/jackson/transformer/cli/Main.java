@@ -2,12 +2,11 @@ package com.marvinformatics.jackson.transformer.cli;
 
 import com.marvinformatics.jackson.transformer.BuildContext;
 import com.marvinformatics.jackson.transformer.BuildLog.Level;
+import com.marvinformatics.jackson.transformer.BuildToolFacade;
 import com.marvinformatics.jackson.transformer.Direction;
-import com.marvinformatics.jackson.transformer.JacksonTransformation;
-import com.marvinformatics.jackson.transformer.JacksonTransformation.Goal;
-import com.marvinformatics.jackson.transformer.Outcome;
-import com.marvinformatics.jackson.transformer.Target;
+import com.marvinformatics.jackson.transformer.TargetedTransformation;
 import com.marvinformatics.jackson.transformer.TransformSettings;
+import com.marvinformatics.jackson.transformer.TransformationFailedException;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.UncheckedIOException;
@@ -78,32 +77,38 @@ public final class Main implements Callable<Integer> {
     var out = spec.commandLine().getOut();
     var settings =
         TransformSettings.builder()
-            .to(to)
+            .targetJackson(to)
             .excludes(excludes)
             .jackson2Defaults(jackson2Defaults)
             .failOnLinkError(!noFail)
             .build();
-    var context =
-        BuildContext.of("--no-fail", (level, message) -> out.println(note(level) + message))
+    var buildContext =
+        BuildContext.of("--no-fail", (level, message) -> out.println(toLinePrefix(level) + message))
             .withDetectionClasses(input);
-    var transformation = new JacksonTransformation(settings, context);
-    var target = transformation.target(Goal.TRANSFORM);
-    if (target instanceof Outcome.Failed<Target> failed) {
-      spec.commandLine().getErr().println(failed.message());
+    var err = spec.commandLine().getErr();
+    TargetedTransformation transformation;
+    try {
+      transformation =
+          new BuildToolFacade(settings, buildContext).resolveTransformTarget().orElseThrow();
+    } catch (TransformationFailedException e) {
+      err.println(e.getMessage());
       return 2;
     }
-    var direction = ((Outcome.Done<Target>) target).value().direction();
+    var direction = transformation.target().direction();
     var linkClasspath = classpath.isEmpty() ? bundled(direction) : classpath;
-    var outcome = transformation.transform(direction, input, output, linkClasspath);
-    out.flush();
-    if (outcome instanceof Outcome.Failed<Path>) {
+    try {
+      transformation.transform(input, output, linkClasspath);
+    } catch (TransformationFailedException e) {
+      out.flush();
+      err.println(e.getMessage());
       deleteOutput();
       return 1;
     }
+    out.flush();
     return 0;
   }
 
-  private static String note(Level level) {
+  private static String toLinePrefix(Level level) {
     return level == Level.WARN ? "NOTE " : "";
   }
 

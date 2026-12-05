@@ -9,7 +9,7 @@ val mavenVersion = Regex("<artifactId>jackson-transformer-parent</artifactId>\\s
 val jackson3Version = Regex("<jackson3.version>([^<]+)</jackson3.version>").find(parentPom)!!.groupValues[1]
 val jackson2Version = Regex("<jackson2.version>([^<]+)</jackson2.version>").find(parentPom)!!.groupValues[1]
 val asmVersion = Regex("<asm.version>([^<]+)</asm.version>").find(parentPom)!!.groupValues[1]
-val core = file("../jackson-transformer-core/src/main")
+val coreSourceRoot = file("../jackson-transformer-core/src/main")
 
 if (version == Project.DEFAULT_VERSION) {
     version = mavenVersion
@@ -28,15 +28,15 @@ dependencies {
 }
 
 val coreFilteredResources = tasks.register<Sync>("coreFilteredResources") {
-    from(core.resolve("filtered-resources"))
+    from(coreSourceRoot.resolve("filtered-resources"))
     into(layout.buildDirectory.dir("generated/core-resources"))
     inputs.property("versions", jackson3Version + jackson2Version)
     filter { it.replace("\${jackson3.version}", jackson3Version).replace("\${jackson2.version}", jackson2Version) }
 }
 
 sourceSets.main {
-    java.srcDir(core.resolve("java"))
-    resources.srcDir(core.resolve("resources"))
+    java.srcDir(coreSourceRoot.resolve("java"))
+    resources.srcDir(coreSourceRoot.resolve("resources"))
     resources.srcDir(coreFilteredResources)
 }
 

@@ -16,7 +16,7 @@ read as empty under Jackson 3 without showing any errors.
 - `jackson-transformer-core`: the engine (`JacksonTransformer`), the mapping table
   `src/main/resources/com/marvinformatics/jackson/transformer/jackson-2-3.mappings`, the call-site
   rewriter, the link checker, and the orchestration every integration shares
-  (`JacksonTransformation`, fed a `TransformSettings` and a `BuildContext`).
+  (`BuildToolFacade`, fed a `TransformSettings` and a `BuildContext`).
 - `jackson-transformer-cli`: shaded executable jar (picocli); bundles Jackson 2 and 3 core,
   databind and annotations as the default link-check classpath.
 - `jackson-transformer-junit-runner`: tiny JUnit Platform launcher main the Maven `test` goal forks.
@@ -37,10 +37,10 @@ read as empty under Jackson 3 without showing any errors.
   2. It makes sure the link check reports exactly the unsupported call.
 
   Neither module is installed or published.
-- `jackson-transformer-gradle-plugin`: separate Gradle build (Kotlin DSL) that compiles the core's
-  sources into the plugin jar, so the published plugin depends on ASM only; project plugin
-  `com.marvinformatics.jackson-transformer` and settings plugin
-  `com.marvinformatics.jackson-transformer.settings`; TestKit tests in `src/functionalTest`.
+- `jackson-transformer-gradle-plugin`: a separate Gradle build using Kotlin DSL. It compiles the
+  core's sources into the plugin jar, so the published plugin depends on ASM only. The project
+  plugin is `com.marvinformatics.jackson-transformer`, the settings plugin is
+  `com.marvinformatics.jackson-transformer.settings`, and TestKit tests are in `src/functionalTest`.
 - `docs/` + `mkdocs.yml`: MkDocs Material site, versioned with `mike`. `docs/hooks/maven_reference.py`
   renders the goal reference from the built `plugin.xml`; CI copies javadoc into `docs/api/`
   (ignored by git).
@@ -100,14 +100,17 @@ Every Maven or Gradle call is its own step. This makes it easy to see which call
   rule against the real Jackson 2 and 3 jars; extend the test classpath when adding a dataformat.
 - A behaviour the transformer cannot express must surface through the link check, never be
   silently skipped.
-- Core orchestrates, integrations adapt: every decision two integrations would share (direction,
-  skips, defaults, classifier, classpath swap, link-check verdict and message, the forked test
-  command) lives in `JacksonTransformation` and returns an `Outcome`. An integration reads its
-  options into `TransformSettings`, resolves what its tool resolves into a `BuildContext`, and acts
-  on the outcome (attach, fail, fork). Defaults live only in `TransformSettings`.
-- No shading or relocation in the Maven plugin, Gradle plugin or Ant tasks: ASM and the core's
-  other dependencies stay ordinary dependencies, and a clash is fixed by overriding them (see the
-  "ASM version" sections in the docs). Only the CLI's executable jar is shaded, without relocation.
+- The core orchestrates, and integrations adapt. Every decision two integrations would share lives
+  in the core: direction, skips, defaults, classifier, classpath swap, link-check verdict and
+  message, and the forked test command. An integration reads its options into `TransformSettings`
+  (and `TestSettings`) and puts what its tool resolves into a `BuildContext`. `BuildToolFacade`
+  returns an empty `Optional` when the goal skips, or a `TargetedTransformation` to run. A failure
+  is a `TransformationFailedException`, which each integration turns into its own build failure.
+  Defaults live only in `TransformSettings`.
+- We do not shade or relocate anything in the Maven plugin, Gradle plugin or Ant tasks. ASM and the
+  core's other dependencies stay ordinary dependencies. A version conflict is fixed by overriding
+  them (see "ASM version" in `docs/gradle.md`). Only the CLI's executable jar is shaded, and it is
+  not relocated.
 - Convention over configuration: the direction comes from `DirectionDetector`, by the major
   version of the resolved `jackson-core`/`jackson-databind` (plugins, Ant) or the input's class
   references (CLI, Ant fallback); every setting is an override. Both majors fail with a message

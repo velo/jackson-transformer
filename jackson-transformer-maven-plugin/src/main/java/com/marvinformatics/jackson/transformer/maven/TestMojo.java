@@ -1,7 +1,7 @@
 package com.marvinformatics.jackson.transformer.maven;
 
 import com.marvinformatics.jackson.transformer.ClasspathEntry;
-import com.marvinformatics.jackson.transformer.JacksonTransformation.Goal;
+import com.marvinformatics.jackson.transformer.TestSettings;
 import com.marvinformatics.jackson.transformer.TransformSettings;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -67,29 +67,40 @@ public class TestMojo extends AbstractJacksonMojo {
   Map<String, Artifact> pluginArtifacts;
 
   @Override
-  public void execute() throws MojoExecutionException, MojoFailureException {
-    var settings =
-        TransformSettings.builder()
-            .skipTests(skipTests || skipTestCompilation || skipTransformedTests)
-            .includes(includes)
-            .testExcludes(testExcludes)
-            .argLine(argLine);
-    var target = target(Goal.TEST, settings);
-    if (target.isEmpty()) {
+  void executeGoal() throws MojoExecutionException, MojoFailureException {
+    var testSettings =
+        new TestSettings(
+            skipTests || skipTestCompilation || skipTransformedTests,
+            includes,
+            testExcludes,
+            argLine);
+    var build = project.getBuild();
+    var testClasses = Path.of(build.getTestOutputDirectory());
+    var transformation =
+        createBuildToolFacade(TransformSettings.builder())
+            .resolveTestTarget(testSettings, testClasses);
+    if (transformation.isEmpty()) {
       return;
     }
-    var build = project.getBuild();
-    var work = target.get().workDirectory(Path.of(build.getDirectory()));
-    var dependencies = combineTargetAndSourceClasspaths(target.get(), project.getArtifacts());
-    var runner = new ArrayList<>(launcher(dependencies));
-    runner.add(pluginArtifact().getFile().toPath());
+    var target = transformation.get().target();
+    var workDirectory = target.resolveWorkDirectory(Path.of(build.getDirectory()));
+    var swap = createClasspathSwap(target, project.getArtifacts());
+    var dependencies =
+        swap.prependTargetJacksonToClasspath(resolveTargetJacksonEntries(swap, target));
+    var runnerClasspath = new ArrayList<>(launcher(dependencies));
+    runnerClasspath.add(getJunitRunnerArtifact().getFile().toPath());
     var plan =
         transformation
-            .test(target.get(), Path.of(build.getOutputDirectory()), work, dependencies, runner)
-            .orThrow(MojoFailureException::new);
-    if (plan.isPresent()) {
-      run(plan.get().command(work.resolve("java.args")));
-    }
+            .get()
+            .transformAndPlanTests(
+                testSettings,
+                Path.of(build.getOutputDirectory()),
+                testClasses,
+                workDirectory,
+                dependencies,
+                runnerClasspath);
+    runTransformedTests(
+        plan.writeClasspathArgFileAndBuildJavaCommand(workDirectory.resolve("java.args")));
   }
 
   private List<Path> launcher(List<Path> dependencies) throws MojoExecutionException {
@@ -109,7 +120,7 @@ public class TestMojo extends AbstractJacksonMojo {
         .toList();
   }
 
-  private Artifact pluginArtifact() throws MojoExecutionException {
+  private Artifact getJunitRunnerArtifact() throws MojoExecutionException {
     var artifact = pluginArtifacts.get(RUNNER);
     if (artifact == null) {
       throw new MojoExecutionException("Plugin dependency missing: " + RUNNER);
@@ -117,23 +128,25 @@ public class TestMojo extends AbstractJacksonMojo {
     return artifact;
   }
 
-  private void run(List<String> command) throws MojoExecutionException, MojoFailureException {
+  private void runTransformedTests(List<String> command)
+      throws MojoExecutionException, MojoFailureException {
     try {
-      var process =
+      var testProcess =
           new ProcessBuilder(command)
               .directory(project.getBasedir())
               .redirectErrorStream(true)
               .start();
-      try (var reader = new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8)) {
+      try (var reader =
+          new InputStreamReader(testProcess.getInputStream(), StandardCharsets.UTF_8)) {
         reader.transferTo(new LogWriter(getLog()));
       }
-      var exit = process.waitFor();
-      if (exit != 0) {
-        var message = "Tests failed against the transformed classes (exit " + exit + ")";
+      var exitCode = testProcess.waitFor();
+      if (exitCode != 0) {
+        var failureMessage = "Tests failed against the transformed classes (exit " + exitCode + ")";
         if (testFailureIgnore) {
-          getLog().error(message);
+          getLog().error(failureMessage);
         } else {
-          throw new MojoFailureException(message);
+          throw new MojoFailureException(failureMessage);
         }
       }
     } catch (IOException e) {

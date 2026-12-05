@@ -162,7 +162,7 @@ final class LinkChecker {
       }
       return;
     }
-    report(
+    addProblemIfUnresolved(
         index.resolveMethod(owner, name, descriptor), owner, reference, Kind.MISSING_METHOD, sink);
   }
 
@@ -171,17 +171,19 @@ final class LinkChecker {
       return;
     }
     var reference = owner.replace('/', '.') + "." + name + ":" + descriptor;
-    report(index.resolveField(owner, name, descriptor), owner, reference, Kind.MISSING_FIELD, sink);
+    addProblemIfUnresolved(
+        index.resolveField(owner, name, descriptor), owner, reference, Kind.MISSING_FIELD, sink);
   }
 
-  private void report(Lookup<?> lookup, String owner, String reference, Kind missing, Sink sink) {
+  private void addProblemIfUnresolved(
+      Lookup<?> lookup, String owner, String reference, Kind missingKind, Sink sink) {
     if (lookup.isUnknown()) {
       sink.add(
           Severity.WARNING,
           Kind.UNVERIFIABLE,
           reference + " (" + lookup.unknownClass().replace('/', '.') + ")");
     } else if (!lookup.isFound() && index.exists(owner)) {
-      sink.add(Severity.ERROR, missing, reference);
+      sink.add(Severity.ERROR, missingKind, reference);
     }
   }
 

@@ -4,11 +4,10 @@ package com.marvinformatics.jackson.transformer;
 @FunctionalInterface
 public interface BuildLog {
 
-  /// `DETAIL` is a clean link report, `NOTICE` one with warnings only; both default to `INFO`.
   enum Level {
-    DETAIL,
+    CLEAN_LINK_REPORT,
     INFO,
-    NOTICE,
+    LINK_REPORT_WARNINGS,
     WARN,
     ERROR
   }
