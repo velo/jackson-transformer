@@ -1,0 +1,32 @@
+name: Auto-merge Dependabot
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  auto-merge:
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'velo/jackson-transformer'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+
+      - name: Approve
+        uses: hmarr/auto-approve-action@f0939ea97e9205ef24d872e76833fa908a770363 # v4.0.0
+
+      - name: Enable auto-merge
+        if: steps.metadata.outputs.package-ecosystem != 'github_actions'
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr merge --auto --squash "$PR_URL"
+
+      - name: Leave workflow changes to a human
+        if: steps.metadata.outputs.package-ecosystem == 'github_actions'
+        run: echo "GitHub Actions bump, GITHUB_TOKEN cannot merge workflow changes, a human merges it" >> "$GITHUB_STEP_SUMMARY"
