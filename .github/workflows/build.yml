@@ -63,11 +63,14 @@ jobs:
       - name: Install the reactor
         run: ./mvnw -B -o -T 1C install -DskipTests -Dinvoker.skip
 
-      - name: Cache the Maven ${{ matrix.maven }} distribution
+      - name: Cache the Maven ${{ matrix.maven }} distribution and what it downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.m2/wrapper/dists
-          key: maven-its-${{ runner.os }}-${{ hashFiles(format('ci/maven-{0}/Dockerfile', matrix.maven), '.mvn/wrapper/maven-wrapper.properties') }}
+          path: |
+            ~/.m2/wrapper/dists
+            ~/.m2/repository
+            !~/.m2/repository/com/marvinformatics/jackson
+          key: maven-its-${{ runner.os }}-${{ matrix.maven }}-${{ hashFiles(format('ci/maven-{0}/Dockerfile', matrix.maven), '**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
 
       - name: Run the invoker ITs on Maven ${{ matrix.maven }}
         run: scripts/maven-its.sh ci/maven-${{ matrix.maven }}

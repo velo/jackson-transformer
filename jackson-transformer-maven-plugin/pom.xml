@@ -102,6 +102,7 @@
           <postBuildHookScript>verify</postBuildHookScript>
           <showErrors>true</showErrors>
           <streamLogsOnFailures>true</streamLogsOnFailures>
+          <parallelThreads>4</parallelThreads>
           <goals>
             <goal>verify</goal>
           </goals>
