@@ -61,7 +61,7 @@
     <junit-platform-launcher-baseline.version>1.10.5</junit-platform-launcher-baseline.version>
     <assertj.version>3.27.7</assertj.version>
     <jackson2.version>2.23.0</jackson2.version>
-    <jackson3.version>3.2.3</jackson3.version>
+    <jackson3.version>3.3.0</jackson3.version>
     <jackson-annotations.version>2.23</jackson-annotations.version>
     <fabric8.version>8.0.0</fabric8.version>
     <flink-kubernetes-operator-api.version>1.16.1</flink-kubernetes-operator-api.version>
