@@ -2,12 +2,14 @@
 
 Guidance for coding agents working on this repository.
 
-The project exists so a library can ship classes for both Jackson majors without maintaining two
-code bases: it publishes its normal jar plus a classifier jar for the other major. Jackson 3 is
-not just a package rename, so the transformer renames, applies call-site rules and then
-link-checks the result. The acceptance fixtures reproduce what a rename alone gets wrong: a
-Jackson 2 `ObjectNode` subclass with its own `@JsonDeserialize` reads back empty under Jackson 3,
-silently.
+This project helps a library ship classes for both Jackson major versions. It does this without
+maintaining two code bases. It publishes its normal jar and a classifier jar for the other major
+version.
+
+Jackson 3 is more than just a package rename. Because of this, the transformer renames things,
+applies call-site rules, and then link-checks the result. The acceptance fixtures show what happens
+if you only rename things: a Jackson 2 `ObjectNode` subclass with its own `@JsonDeserialize` will
+read as empty under Jackson 3 without showing any errors.
 
 ## Layout
 
@@ -23,12 +25,17 @@ silently.
 - `jackson-transformer-ant`: `antlib:com.marvinformatics.jackson.transformer.ant` (`transform`,
   `test`); its test runs an offline Ivy build (`src/test/resources/ivy-sample`) against the local
   Maven repository.
-- `jackson-transformer-fixture`: a small library written against Jackson 2 only (an `ObjectNode`
-  config with its own deserializer, a mapper mutated after construction, `URL` reads, tree
-  iterators, and one `setVisibility` call the transformer cannot express).
-- `jackson-transformer-acceptance`: transforms the fixture jar and checks that plain Jackson 3
-  reads what the original only read under Jackson 2, and that the link check reports exactly the
-  unsupported call. Neither module is installed or published.
+- `jackson-transformer-fixture`: a small library written only against Jackson 2. It contains:
+  - An `ObjectNode` config with its own deserializer.
+  - A mapper that changes after it is built.
+  - `URL` reads.
+  - Tree iterators.
+  - One `setVisibility` call that the transformer cannot express.
+- `jackson-transformer-acceptance`: This module transforms the fixture jar. It checks two things:
+  1. It makes sure plain Jackson 3 reads what the original jar only read under Jackson 2.
+  2. It makes sure the link check reports exactly the unsupported call.
+
+  Neither module is installed or published.
 - `jackson-transformer-gradle-plugin`: separate Gradle build (Kotlin DSL) that consumes the core
   from `mavenLocal`; project plugin `com.marvinformatics.jackson-transformer` and settings plugin
   `com.marvinformatics.jackson-transformer.settings`; TestKit tests in `src/functionalTest`.
@@ -61,14 +68,20 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work pyt
 The Gradle build needs `./mvnw install` first; it reads its version and the default Jackson
 versions from the root `pom.xml`.
 
-CI (`.github/workflows/build.yml`): `warm-up` fills four caches through
-`.github/actions/setup-build`: the Maven and Gradle wrapper distributions, and the Maven and
-Gradle dependencies (`gradle: 'true'` adds the Gradle ones). On a miss it runs the unit tests
-once so the Surefire provider is cached. Then `test`, `maven-its (3.9|3.10|4)`, `gradle` and
-`docs` run in parallel, offline. The aggregate `build` job needs `test`, `maven-its` and
-`gradle`; `deploy` and `publish-docs` need `build` and `docs`. Every Maven or Gradle call is its
-own step, so a failure names the call; `scripts/ci-reference-docs.sh collect` only copies javadoc
-the steps before it built.
+CI (`.github/workflows/build.yml`): The `warm-up` job fills four caches.
+`.github/actions/setup-build` restores them in every job. These caches are for the Maven and Gradle
+wrapper distributions, the Maven dependencies, and the Gradle dependencies (`gradle: 'true'` adds
+the Gradle ones). If a cache is missing, it runs unit tests once to cache the Surefire provider.
+
+Next, `test`, `maven-its (3.9|3.10|4)`, `gradle`, and `docs` run at the same time in offline mode.
+
+The jobs depend on each other like this:
+* The aggregate `build` job needs `test`, `maven-its`, and `gradle`.
+* The `deploy` and `publish-docs` jobs need `build` and `docs`.
+
+Every Maven or Gradle call is its own step. This makes it easy to see which call failed. The command
+`scripts/ci-reference-docs.sh collect` only copies the javadoc that was built in previous steps. The
+`docs` job uploads that javadoc, and `publish-docs` downloads it instead of building again.
 
 ## Conventions
 
@@ -92,49 +105,60 @@ the steps before it built.
   settings plugin, which skip the module. Each integration keeps a test per direction.
 - Feature parity: every user-facing feature lands in all integrations (Maven plugin and extension,
   Gradle project and settings plugin, Ant/Ivy, CLI) and in the docs in the same change.
-- Docs and examples lead with the plugin declared in the pom with `<extensions>true</extensions>`;
-  `.mvn/extensions.xml` is the no-pom-change alternative.
-- Maven support: the plugin compiles against the Maven API in `maven.version` (it may move) and
-  declares 3.9.0 as its minimum (`<prerequisites>`, which becomes `requiredMavenVersion`). The
-  `maven-its` CI matrix runs the invoker ITs on the 3.9 floor, the latest 3.x and the latest 4.x,
-  each pinned by a one-line, never-built `ci/maven-*/Dockerfile` that Dependabot bumps; only its
-  tag matters, `scripts/maven-its.sh` runs that version through a copy of `mvnw`. The
-  build's own wrapper stays below 3.10, which breaks the Central bundle.
+- The docs and examples first show the plugin declared in the pom with
+  `<extensions>true</extensions>`. If you do not want to change your pom, use
+  `.mvn/extensions.xml` instead.
+- Maven support:
+  * The plugin compiles against the Maven API in `maven.version`. This version might change.
+  * It declares at least Maven 3.9.0 (set in `<prerequisites>`, which becomes
+    `requiredMavenVersion`).
+  * The `maven-its` CI matrix runs the invoker ITs on:
+    * The 3.9 floor.
+    * The latest 3.x version.
+    * The latest 4.x version.
+  * Each version is pinned by a one-line `ci/maven-*/Dockerfile`. These files are never built.
+    Dependabot bumps them. Only the tag in the file matters.
+  * The script `scripts/maven-its.sh` runs that version using a copy of `mvnw`.
+  * The build's own wrapper stays below version 3.10, because 3.10 breaks the Central bundle.
 - Commits: `git commit -s -S -m "<single line>"`, no co-author or tool attribution.
-- Never commit, push, release or change repository settings unless the user asks in that prompt.
-  `main` is protected (required checks `build` and `docs`; admins bypass), so changes go through a
-  pull request.
+- Do not commit, push, release, or change repository settings unless the user asks for it in
+  that prompt. `main` is protected. It requires `build` and `docs` checks to pass. Admins can
+  bypass these rules. All changes must go through a pull request.
 
 ## Releasing
 
-Before a release, run the full Maven, Gradle and docs builds locally. Releases are irreversible: a Central version cannot be replaced. A failed release
-that published nothing may be redone by deleting the release and its tag
-(`gh release delete --cleanup-tag`) and creating it again. Docs for the version are published on
-every release, never skipped.
+Run the full Maven, Gradle, and docs builds locally before a release. You cannot undo a release.
+Once a version is on Central, you cannot replace it. If a release fails and nothing was published,
+you can try again. To do this, delete the release and its tag using `gh release delete
+--cleanup-tag`, then create it again. Docs for the version are published on every release. They are
+never skipped.
 
 Publishing a GitHub release `vX.Y.Z` sets the Maven version, deploys to Maven Central (`release`
 profile: sources, javadoc, GPG, `central-publishing-maven-plugin`) and publishes the Gradle plugin.
 Pushes to `main` deploy snapshots. Secrets: `GPG_PRIVATE_KEY`, `MAVEN_SETTINGS_SERVER_CENTRAL`,
 `GRADLE_PUBLISH_KEY`, `GRADLE_PUBLISH_SECRET`.
 
-The `docs` job builds the site with `--strict` on every run; `publish-docs` publishes it to the
-`gh-pages` branch with `mike`: `dev` on a push to `main`, and `<version>` plus the `latest` alias (the
-default) on a release.
+The `docs` job builds the site using `--strict` every time it runs. The `publish-docs` job publishes
+the site to the `gh-pages` branch using `mike`. It publishes `dev` when you push to `main`. When you
+make a release, it publishes `<version>` and the `latest` alias (which is the default).
 
-The Gradle Plugin Portal verifies plugin ids under `com.marvinformatics` through a
-`gradle-verification` TXT record on `marvinformatics.com`, whose DNS is on Cloudflare (name.com
-is only the registrar).
+The Gradle Plugin Portal verifies plugin IDs under `com.marvinformatics`. It does this by looking
+for a `gradle-verification` TXT record on `marvinformatics.com`. The DNS for this domain is on
+Cloudflare. (name.com is only the registrar).
 
-`main` always stays on `1.0-SNAPSHOT`; nothing bumps it. A release takes its version from the tag,
-which must be a semantic version (`vX.Y.Z`, optionally `-prerelease`); the workflow rejects any
-other tag before it builds.
+The `main` branch always stays on version `1.0-SNAPSHOT`. Nothing bumps it. When you make a release,
+the version number comes from the tag. This tag must be a semantic version (like `vX.Y.Z` or
+`vX.Y.Z-prerelease`) on a commit of `main`. If the tag is formatted differently, or points
+elsewhere, the workflow rejects it before it builds.
 
 ## Dependabot
 
-Every version Dependabot bumps lives where it can see it: Maven plugin and dependency versions as
-`<artifactId>.version` properties in the root `pom.xml`, Gradle plugin versions in
-`jackson-transformer-gradle-plugin/build.gradle.kts` and its wrapper, actions pinned by SHA in
-`.github/workflows`, docs tooling in `docs/requirements.txt`, the Maven versions the ITs run on in
-`ci/maven-*/Dockerfile`. Keep a hand-written version there.
-`auto-merge-dependabot.yml` approves each Dependabot PR and queues a squash merge that waits for
-the required checks; GitHub Actions bumps are merged by a human.
+Every version Dependabot bumps lives where Dependabot can see it. Maven plugin and dependency
+versions are in the `<artifactId>.version` properties in the root `pom.xml`. Gradle plugin versions
+are in `jackson-transformer-gradle-plugin/build.gradle.kts` and its wrapper. Actions are pinned by
+SHA in `.github/workflows`. Docs tooling is in `docs/requirements.in`, compiled with hashes into
+`docs/requirements.txt`. The Maven versions the ITs run on are in `ci/maven-*/Dockerfile`. Keep a
+hand-written version there.
+
+`auto-merge-dependabot.yml` approves every Dependabot PR. It then queues a squash merge that waits
+for the required checks to pass. A human merges GitHub Actions bumps.

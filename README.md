@@ -6,8 +6,9 @@ library, a CLI, a Maven extension and plugin, Gradle settings and project plugin
 It can also run your existing unit tests against the transformed classes to prove the result
 works.
 
-It exists so a library can support both Jackson majors without maintaining two code bases: build
-against one, publish the normal jar plus a classifier jar for the other.
+It exists so a library can support both major versions of Jackson without maintaining two code
+bases. You build against one version. Then, you publish the normal jar and a classifier jar for the
+other version.
 
 **Documentation: <https://velo.github.io/jackson-transformer/>**
 
@@ -64,11 +65,15 @@ derived from OpenRewrite's `UpgradeJackson_2_3` recipe. The 3 → 2 direction in
 </build>
 ```
 
-Every `jar` module gets `transform` bound to `package`, which attaches the `jackson3` or
-`jackson2` jar for `install`/`deploy`, and `test` bound to `verify`. A module without Jackson is
-skipped. To opt a module out, set `jackson-transformer.skip=true`; to skip only the tests, set
-`jackson-transformer.test.skip=true`. Without touching the pom, the same plugin listed in
-`.mvn/extensions.xml` does the same for the whole build:
+Every `jar` module gets the `transform` goal bound to `package`. This goal attaches the `jackson3`
+or `jackson2` jar for `install` or `deploy`. It also gets the `test` goal bound to `verify`. If a
+module does not use Jackson, it is skipped.
+
+To opt a module out, set `jackson-transformer.skip=true`. To skip only the tests, set
+`jackson-transformer.test.skip=true`.
+
+You can also apply this to the entire build without changing the pom. To do this, use the same
+plugin listed in `.mvn/extensions.xml`:
 
 ```xml
 <!-- .mvn/extensions.xml -->
@@ -81,10 +86,13 @@ skipped. To opt a module out, set `jackson-transformer.skip=true`; to skip only 
 </extensions>
 ```
 
-List parameters are user properties too, comma-separated, for example
+List parameters are user properties too. Separate their values with commas.
+
+For example:
 `-Djackson-transformer.excludes=com/example/legacy/**` or
-`-Djackson-transformer.testExcludes=.*KubeApiTest`. Maven 3.9, 3.10 and 4 are supported and
-tested.
+`-Djackson-transformer.testExcludes=.*KubeApiTest`
+
+Maven 3.9, 3.10, and 4 are supported and tested.
 
 ## Maven plugin
 

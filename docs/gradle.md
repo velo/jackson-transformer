@@ -41,9 +41,10 @@ jacksonTransformer {
 }
 ```
 
-`excludes` also reads the `jackson-transformer.excludes` Gradle property, comma-separated, so
-`./gradlew build -Pjackson-transformer.excludes=org/example/**/Legacy*` needs no build script
-change. `jacksonTest` keeps your own Jackson next to the other major, so a test library still on
-it keeps working; filter tests out of it like any `Test` task.
+The `excludes` setting also reads the `jackson-transformer.excludes` Gradle property, as a
+comma-separated list. For example, you can run `./gradlew build
+-Pjackson-transformer.excludes=org/example/**/Legacy*` without changing your build script. The
+`jacksonTest` task keeps your own Jackson next to the other major. This means a test library still
+using your Jackson keeps working. You can filter tests out of it just like any other `Test` task.
 
 The [javadoc](reference/api.md) documents the extension and the task types.
