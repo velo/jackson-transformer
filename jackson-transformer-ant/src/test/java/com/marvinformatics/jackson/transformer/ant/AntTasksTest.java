@@ -74,7 +74,10 @@ class AntTasksTest {
     project.setUserProperty(
         "maven.repo.url", Path.of(System.getProperty("local.repo")).toUri().toString());
     project.setUserProperty("published.repo", temp.resolve("published").toString());
-    for (var key : new String[] {"jackson2.version", "jackson3.version", "junit.version"}) {
+    for (var key :
+        new String[] {
+          "jackson2.version", "jackson3.version", "jackson-annotations.version", "junit.version"
+        }) {
       project.setUserProperty(key, System.getProperty(key));
     }
     var buildFile = sample.resolve("build.xml").toFile();
