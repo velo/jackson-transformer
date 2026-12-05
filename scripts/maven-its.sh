@@ -15,7 +15,8 @@ Usage: $(basename "$0") MAVEN_DIR...
 
 Runs the invoker ITs of jackson-transformer-maven-plugin on the Maven version
 each MAVEN_DIR/Dockerfile tag names, e.g. ci/maven-3.9 ci/maven-4. The wrapper
-keeps each distribution in ~/.m2/wrapper/dists.
+keeps each distribution in ~/.m2/wrapper/dists, and the ITs keep what they
+download in ~/.m2/it-repository, which survives clean.
 Install the reactor first: ./mvnw install -DskipTests -Dinvoker.skip
 
 Example:
@@ -46,6 +47,7 @@ run_its() {
     "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${version}/apache-maven-${version}-bin.zip" \
     >"${wrapper}/.mvn/wrapper/maven-wrapper.properties"
   "${wrapper}/mvnw" -B -ntp \
+    -Dinvoker.localRepositoryPath="${HOME}/.m2/it-repository" \
     -f "${REPO_ROOT}/jackson-transformer-maven-plugin/pom.xml" clean verify
   rm -rf "${wrapper}"
 }
