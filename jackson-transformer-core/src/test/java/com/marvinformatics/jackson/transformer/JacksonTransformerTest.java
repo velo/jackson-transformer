@@ -1,0 +1,153 @@
+package com.marvinformatics.jackson.transformer;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
+
+import com.marvinformatics.jackson.transformer.LinkProblem.Kind;
+import com.marvinformatics.jackson.transformer.LinkProblem.Severity;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+class JacksonTransformerTest {
+
+  @TempDir Path temp;
+
+  private Path input;
+  private Path output;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    input = Fixtures.input(temp);
+    output = temp.resolve("out");
+  }
+
+  @Test
+  void given_jackson2Classes_when_transformedTo3_then_onlyUrlFixtureFailsTheLinkCheck() {
+    var underTest = transformer(List.of());
+
+    var result = underTest.transform(input, output);
+
+    assertThat(result.classes()).isEqualTo(13);
+    assertThat(result.report().errors())
+        .extracting(LinkProblem::className, LinkProblem::kind, LinkProblem::reference)
+        .containsExactly(
+            tuple(
+                Fixtures.PACKAGE.replace('.', '/') + "/UrlFixture",
+                Kind.MISSING_METHOD,
+                "tools.jackson.databind.ObjectMapper.readTree(Ljava/net/URL;)Ltools/jackson/databind/JsonNode;"));
+  }
+
+  @Test
+  void given_excludedClass_when_transformed_then_itsLinkErrorsAreWarnings() {
+    var underTest = transformer(List.of("**.UrlFixture"));
+
+    var result = underTest.transform(input, output);
+
+    assertThat(result.report().hasErrors()).isFalse();
+    assertThat(result.report().warnings())
+        .extracting(LinkProblem::severity, LinkProblem::kind)
+        .containsExactly(tuple(Severity.WARNING, Kind.MISSING_METHOD));
+  }
+
+  @Test
+  void given_treeApiCalls_when_runOnJackson3_then_iteratorsAndRenamesWork() throws Exception {
+    transformer(List.of()).transform(input, output);
+
+    assertThat(Fixtures.run(output, "TreeFixture"))
+        .isEqualTo("a=true,b=false,a,b,x,y,null,{\"c\":\"1\",\"d\":\"z\"}");
+  }
+
+  @Test
+  void given_customObjectNodeWithJackson2Deserializer_when_runOnJackson3_then_configIsRead()
+      throws Exception {
+    transformer(List.of()).transform(input, output);
+
+    assertThat(Fixtures.run(output, "CustomNodeFixture")).isEqualTo("{a.b=c, d=1}");
+  }
+
+  @Test
+  void given_voidGeneratorCalls_when_runOnJackson3_then_fluentResultsArePopped() throws Exception {
+    transformer(List.of()).transform(input, output);
+
+    assertThat(Fixtures.run(output, "SerializerFixture"))
+        .isEqualTo("{\"label\":\"p\",\"x\":3,\"tags\":[\"t\"]}");
+  }
+
+  @Test
+  void given_catchOfJsonProcessingException_when_runOnJackson3_then_jacksonExceptionIsCaught()
+      throws Exception {
+    transformer(List.of()).transform(input, output);
+
+    assertThat(Fixtures.run(output, "ExceptionFixture")).startsWith("caught ");
+  }
+
+  @Test
+  void given_jackson2Defaults_when_newObjectMapper_then_propertyOrderIsKept() throws Exception {
+    var underTest =
+        JacksonTransformer.builder(Direction.TO_JACKSON_3)
+            .classpath(Fixtures.jackson3())
+            .jackson2Defaults(true)
+            .build();
+
+    var result = underTest.transform(input, output);
+
+    assertThat(result.notes()).isEmpty();
+    assertThat(Fixtures.run(output, "DefaultsFixture"))
+        .isEqualTo("{\"zeta\":\"z\",\"alpha\":\"a\"}");
+  }
+
+  @Test
+  void given_plainNewObjectMapper_when_transformed_then_defaultsChangeIsNoted() {
+    var result = transformer(List.of()).transform(input, output);
+
+    assertThat(result.notes())
+        .anySatisfy(n -> assertThat(n).contains("DefaultsFixture.get creates new ObjectMapper()"));
+  }
+
+  @Test
+  void given_serviceFile_when_transformed_then_itIsRenamed() throws Exception {
+    transformer(List.of()).transform(input, output);
+
+    assertThat(output.resolve("META-INF/services/tools.jackson.databind.JacksonModule"))
+        .hasContent(Fixtures.PACKAGE + ".ServiceModule");
+    assertThat(output.resolve("META-INF/services/com.fasterxml.jackson.databind.Module"))
+        .doesNotExist();
+  }
+
+  @Test
+  void given_jar_when_transformed_then_jarIsWritten() throws Exception {
+    var jar = temp.resolve("in.jar");
+    JarSupport.zip(input, jar);
+    var target = temp.resolve("out.jar");
+
+    var result = transformer(List.of("**.UrlFixture")).transform(jar, target);
+
+    assertThat(result.report().hasErrors()).isFalse();
+    assertThat(Files.size(target)).isPositive();
+  }
+
+  @Test
+  void given_jackson3Output_when_transformedBackTo2_then_treeFixtureStillRuns() throws Exception {
+    transformer(List.of()).transform(input, output);
+    var back = temp.resolve("back");
+    var underTest =
+        JacksonTransformer.builder(Direction.TO_JACKSON_2).classpath(Fixtures.jackson2()).build();
+
+    var result = underTest.transform(output, back);
+
+    assertThat(result.report().errors()).isEmpty();
+    assertThat(Fixtures.run(back, "TreeFixture"))
+        .isEqualTo("a=true,b=false,a,b,x,y,null,{\"c\":\"1\",\"d\":\"z\"}");
+  }
+
+  private static JacksonTransformer transformer(List<String> excludes) {
+    return JacksonTransformer.builder(Direction.TO_JACKSON_3)
+        .classpath(Fixtures.jackson3())
+        .excludes(excludes)
+        .build();
+  }
+}

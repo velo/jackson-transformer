@@ -1,0 +1,80 @@
+plugins {
+    `java-gradle-plugin`
+    id("com.gradle.plugin-publish") version "2.2.1"
+}
+
+val parentPom = file("../pom.xml").readText()
+val mavenVersion = Regex("<artifactId>jackson-transformer-parent</artifactId>\\s*<version>([^<]+)</version>")
+    .find(parentPom)!!.groupValues[1]
+val coreVersion = providers.gradleProperty("coreVersion").getOrElse(mavenVersion)
+val jackson3Version = Regex("<jackson3.version>([^<]+)</jackson3.version>").find(parentPom)!!.groupValues[1]
+val jackson2Version = Regex("<jackson2.version>([^<]+)</jackson2.version>").find(parentPom)!!.groupValues[1]
+
+if (version == Project.DEFAULT_VERSION) {
+    version = mavenVersion
+}
+
+repositories {
+    mavenLocal {
+        content { includeGroup("com.marvinformatics.jackson") }
+    }
+    mavenCentral()
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+
+dependencies {
+    implementation("com.marvinformatics.jackson:jackson-transformer-core:$coreVersion")
+}
+
+val generateDefaults by tasks.registering(WriteProperties::class) {
+    destinationFile = layout.buildDirectory.file("generated/defaults/com/marvinformatics/jackson/transformer/gradle/defaults.properties")
+    property("jackson3.version", jackson3Version)
+    property("jackson2.version", jackson2Version)
+}
+
+sourceSets.main {
+    resources.srcDir(generateDefaults.map { layout.buildDirectory.dir("generated/defaults") })
+}
+
+tasks.javadoc {
+    (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:all,-missing", "-quiet")
+}
+
+val functionalTest by sourceSets.creating
+
+configurations[functionalTest.implementationConfigurationName].extendsFrom(configurations.testImplementation.get())
+configurations[functionalTest.runtimeOnlyConfigurationName].extendsFrom(configurations.testRuntimeOnly.get())
+
+dependencies {
+    "functionalTestImplementation"(platform("org.junit:junit-bom:6.1.3"))
+    "functionalTestImplementation"("org.junit.jupiter:junit-jupiter")
+    "functionalTestImplementation"("org.assertj:assertj-core:3.27.7")
+    "functionalTestRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+}
+
+val functionalTestTask = tasks.register<Test>("functionalTest") {
+    testClassesDirs = functionalTest.output.classesDirs
+    classpath = functionalTest.runtimeClasspath
+    useJUnitPlatform()
+    systemProperty("jackson2.version", jackson2Version)
+}
+
+tasks.check { dependsOn(functionalTestTask) }
+
+gradlePlugin {
+    website = "https://github.com/velo/jackson-transformer"
+    vcsUrl = "https://github.com/velo/jackson-transformer"
+    testSourceSets(functionalTest)
+    plugins {
+        create("jacksonTransformer") {
+            id = "com.marvinformatics.jackson-transformer"
+            implementationClass = "com.marvinformatics.jackson.transformer.gradle.JacksonTransformerPlugin"
+            displayName = "Jackson Transformer"
+            description = "Produces a Jackson 3 (or Jackson 2) variant of a jar and runs the project's tests against it."
+            tags = listOf("jackson", "jackson3", "bytecode", "migration")
+        }
+    }
+}

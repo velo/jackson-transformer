@@ -1,0 +1,11 @@
+Jackson Transformer
+Copyright 2026 Marvin Froeder
+
+This product includes mapping data derived from OpenRewrite rewrite-jackson
+(https://github.com/openrewrite/rewrite-jackson), Copyright 2025 the original
+author or authors, licensed under the Apache License, Version 2.0. In
+particular the package, type and method renames of the recipe
+org.openrewrite.java.jackson.UpgradeJackson_2_3 and its sub-recipes.
+
+The Jackson 3 migration rules also follow the Jackson project's migration
+guide (https://github.com/FasterXML/jackson/blob/master/jackson3/MIGRATING_TO_JACKSON_3.md).

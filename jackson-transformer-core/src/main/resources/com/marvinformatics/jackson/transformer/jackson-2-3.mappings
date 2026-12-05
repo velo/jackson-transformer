@@ -1,0 +1,120 @@
+# Jackson 2 -> Jackson 3 bytecode mappings.
+#
+# Derived from OpenRewrite rewrite-jackson (UpgradeJackson_2_3, Apache-2.0) and the Jackson 3
+# migration guide; see NOTICE.
+#
+# Every name and descriptor is written in the Jackson 2 namespace (internal form). The 3 -> 2
+# direction is derived by inverting each line; a kind suffixed with '>' is one-way (2 -> 3 only).
+#
+#   package[>] FROM/ TO/
+#   type[>]    FROM TO
+#   method[>]  OWNER NAME DESC|* NEW_NAME [NEW_DESC|* [THEN_OWNER.THEN_NAME THEN_DESC]]
+#   field[>]   OWNER NAME NEW_OWNER NEW_NAME
+#
+# Method and field rules only fire where the original reference does not link against the
+# target Jackson, so deprecated-but-present methods keep their exact behaviour.
+
+package> com/fasterxml/jackson/dataformat/cbor/databind/ tools/jackson/dataformat/cbor/
+package> com/fasterxml/jackson/dataformat/smile/databind/ tools/jackson/dataformat/smile/
+package com/fasterxml/jackson/core/ tools/jackson/core/
+package com/fasterxml/jackson/databind/ tools/jackson/databind/
+package com/fasterxml/jackson/module/ tools/jackson/module/
+package com/fasterxml/jackson/dataformat/ tools/jackson/dataformat/
+package com/fasterxml/jackson/datatype/jsr310/ tools/jackson/databind/ext/javatime/
+package com/fasterxml/jackson/datatype/jdk8/ tools/jackson/databind/ext/jdk8/
+package com/fasterxml/jackson/datatype/ tools/jackson/datatype/
+
+type> com/fasterxml/jackson/core/JsonParseException tools/jackson/core/exc/StreamReadException
+type> com/fasterxml/jackson/core/JsonGenerationException tools/jackson/core/exc/StreamWriteException
+type> com/fasterxml/jackson/core/JsonProcessingException tools/jackson/core/JacksonException
+type> com/fasterxml/jackson/databind/JsonMappingException tools/jackson/databind/DatabindException
+type com/fasterxml/jackson/core/io/JsonEOFException tools/jackson/core/exc/UnexpectedEndOfInputException
+type com/fasterxml/jackson/core/JsonFactory tools/jackson/core/json/JsonFactory
+type com/fasterxml/jackson/core/JsonFactoryBuilder tools/jackson/core/json/JsonFactoryBuilder
+type com/fasterxml/jackson/core/JsonStreamContext tools/jackson/core/TokenStreamContext
+type com/fasterxml/jackson/core/JsonLocation tools/jackson/core/TokenStreamLocation
+type com/fasterxml/jackson/databind/ObjectMapper$DefaultTyping tools/jackson/databind/DefaultTyping
+type com/fasterxml/jackson/databind/deser/BeanDeserializerModifier tools/jackson/databind/deser/ValueDeserializerModifier
+type com/fasterxml/jackson/databind/ser/BeanSerializerModifier tools/jackson/databind/ser/ValueSerializerModifier
+type com/fasterxml/jackson/databind/JsonDeserializer tools/jackson/databind/ValueDeserializer
+type com/fasterxml/jackson/databind/JsonSerializer tools/jackson/databind/ValueSerializer
+type com/fasterxml/jackson/databind/JsonSerializable tools/jackson/databind/JacksonSerializable
+type com/fasterxml/jackson/databind/SerializerProvider tools/jackson/databind/SerializationContext
+type com/fasterxml/jackson/databind/node/TextNode tools/jackson/databind/node/StringNode
+type com/fasterxml/jackson/databind/Module tools/jackson/databind/JacksonModule
+type com/fasterxml/jackson/databind/ser/impl/SimpleFilterProvider tools/jackson/databind/ser/std/SimpleFilterProvider
+type com/fasterxml/jackson/databind/ser/impl/SimpleBeanPropertyFilter tools/jackson/databind/ser/std/SimpleBeanPropertyFilter
+type com/fasterxml/jackson/databind/JsonMappingException$Reference tools/jackson/core/JacksonException$Reference
+type com/fasterxml/jackson/databind/ser/ContainerSerializer tools/jackson/databind/ser/std/StdContainerSerializer
+type com/fasterxml/jackson/dataformat/yaml/YAMLParser$Feature tools/jackson/dataformat/yaml/YAMLReadFeature
+type com/fasterxml/jackson/dataformat/yaml/YAMLGenerator$Feature tools/jackson/dataformat/yaml/YAMLWriteFeature
+type com/fasterxml/jackson/dataformat/xml/deser/FromXmlParser$Feature tools/jackson/dataformat/xml/XmlReadFeature
+type com/fasterxml/jackson/dataformat/xml/ser/ToXmlGenerator$Feature tools/jackson/dataformat/xml/XmlWriteFeature
+type com/fasterxml/jackson/dataformat/csv/CsvParser$Feature tools/jackson/dataformat/csv/CsvReadFeature
+type com/fasterxml/jackson/dataformat/csv/CsvGenerator$Feature tools/jackson/dataformat/csv/CsvWriteFeature
+type com/fasterxml/jackson/dataformat/cbor/CBORGenerator$Feature tools/jackson/dataformat/cbor/CBORWriteFeature
+type com/fasterxml/jackson/dataformat/smile/SmileParser$Feature tools/jackson/dataformat/smile/SmileReadFeature
+type com/fasterxml/jackson/dataformat/smile/SmileGenerator$Feature tools/jackson/dataformat/smile/SmileWriteFeature
+
+method com/fasterxml/jackson/databind/JsonNode asText * asString
+method com/fasterxml/jackson/databind/JsonNode findValuesAsText * findValuesAsString
+method com/fasterxml/jackson/databind/JsonNode isContainerNode ()Z isContainer
+method com/fasterxml/jackson/databind/JsonNode isTextual ()Z isString
+method com/fasterxml/jackson/databind/JsonNode textValue ()Ljava/lang/String; stringValue
+method com/fasterxml/jackson/databind/JsonNode with * withObject
+method com/fasterxml/jackson/databind/JsonNode fields ()Ljava/util/Iterator; properties ()Ljava/util/Set; java/util/Collection.iterator ()Ljava/util/Iterator;
+method com/fasterxml/jackson/databind/JsonNode fieldNames ()Ljava/util/Iterator; propertyNames ()Ljava/util/Collection; java/util/Collection.iterator ()Ljava/util/Iterator;
+method com/fasterxml/jackson/databind/JsonNode elements ()Ljava/util/Iterator; values ()Ljava/util/Collection; java/util/Collection.iterator ()Ljava/util/Iterator;
+method> com/fasterxml/jackson/databind/node/ObjectNode put (Ljava/lang/String;Lcom/fasterxml/jackson/databind/JsonNode;)Lcom/fasterxml/jackson/databind/JsonNode; replace
+method> com/fasterxml/jackson/databind/node/ObjectNode putAll * setAll
+
+method com/fasterxml/jackson/core/JsonGenerator getOutputContext * streamWriteContext
+method com/fasterxml/jackson/core/JsonGenerator getOutputTarget * streamWriteOutputTarget
+method com/fasterxml/jackson/core/JsonGenerator getOutputBuffered * streamWriteOutputBuffered
+method com/fasterxml/jackson/core/JsonGenerator canOmitFields * canOmitProperties
+method com/fasterxml/jackson/core/JsonGenerator getCurrentValue * currentValue
+method com/fasterxml/jackson/core/JsonGenerator setCurrentValue * assignCurrentValue
+method com/fasterxml/jackson/core/JsonGenerator writeObject * writePOJO
+method com/fasterxml/jackson/core/JsonGenerator writeArrayFieldStart * writeArrayPropertyStart
+method com/fasterxml/jackson/core/JsonGenerator writeBinaryField * writeBinaryProperty
+method com/fasterxml/jackson/core/JsonGenerator writeBooleanField * writeBooleanProperty
+method com/fasterxml/jackson/core/JsonGenerator writeFieldId * writePropertyId
+method com/fasterxml/jackson/core/JsonGenerator writeFieldName * writeName
+method com/fasterxml/jackson/core/JsonGenerator writeNullField * writeNullProperty
+method com/fasterxml/jackson/core/JsonGenerator writeNumberField * writeNumberProperty
+method> com/fasterxml/jackson/core/JsonGenerator writeObjectField * writePOJOProperty
+method com/fasterxml/jackson/core/JsonGenerator writeObjectFieldStart * writeObjectPropertyStart
+method com/fasterxml/jackson/core/JsonGenerator writeOmittedField * writeOmittedProperty
+method com/fasterxml/jackson/core/JsonGenerator writePOJOField * writePOJOProperty
+method com/fasterxml/jackson/core/JsonGenerator writeStringField * writeStringProperty
+
+method com/fasterxml/jackson/core/JsonParser getParsingContext * streamReadContext
+method com/fasterxml/jackson/core/JsonParser getInputSource * streamReadInputSource
+method com/fasterxml/jackson/core/JsonParser nextFieldName * nextName
+method com/fasterxml/jackson/core/JsonParser getCurrentLocation * currentLocation
+method com/fasterxml/jackson/core/JsonParser getTokenLocation * currentTokenLocation
+method com/fasterxml/jackson/core/JsonParser getCurrentValue * currentValue
+method com/fasterxml/jackson/core/JsonParser setCurrentValue * assignCurrentValue
+method com/fasterxml/jackson/core/JsonParser getText * getString
+method com/fasterxml/jackson/core/JsonParser getTextCharacters * getStringCharacters
+method com/fasterxml/jackson/core/JsonParser getTextLength * getStringLength
+method com/fasterxml/jackson/core/JsonParser getTextOffset * getStringOffset
+method com/fasterxml/jackson/core/JsonParser hasTextCharacters * hasStringCharacters
+method com/fasterxml/jackson/core/JsonParser nextTextValue * nextStringValue
+method com/fasterxml/jackson/core/JsonParser getCurrentToken * currentToken
+method com/fasterxml/jackson/core/JsonParser getCurrentName * currentName
+
+method com/fasterxml/jackson/databind/node/JsonNodeFactory textNode * stringNode
+method com/fasterxml/jackson/databind/type/TypeFactory defaultInstance * createDefaultInstance
+method com/fasterxml/jackson/databind/ObjectMapper getSerializationConfig * serializationConfig
+method com/fasterxml/jackson/databind/ObjectMapper getDeserializationConfig * deserializationConfig
+method com/fasterxml/jackson/databind/JsonMappingException$Reference getFieldName * getPropertyName
+method com/fasterxml/jackson/databind/SerializerProvider defaultSerializeField * defaultSerializeProperty
+method com/fasterxml/jackson/databind/SerializerProvider defaultSerializeNull * defaultSerializeNullValue
+
+field> com/fasterxml/jackson/databind/PropertyNamingStrategy SNAKE_CASE com/fasterxml/jackson/databind/PropertyNamingStrategies SNAKE_CASE
+field> com/fasterxml/jackson/databind/PropertyNamingStrategy UPPER_CAMEL_CASE com/fasterxml/jackson/databind/PropertyNamingStrategies UPPER_CAMEL_CASE
+field> com/fasterxml/jackson/databind/PropertyNamingStrategy LOWER_CAMEL_CASE com/fasterxml/jackson/databind/PropertyNamingStrategies LOWER_CAMEL_CASE
+field> com/fasterxml/jackson/databind/PropertyNamingStrategy LOWER_CASE com/fasterxml/jackson/databind/PropertyNamingStrategies LOWER_CASE
+field> com/fasterxml/jackson/databind/PropertyNamingStrategy KEBAB_CASE com/fasterxml/jackson/databind/PropertyNamingStrategies KEBAB_CASE
+field> com/fasterxml/jackson/databind/PropertyNamingStrategy LOWER_DOT_CASE com/fasterxml/jackson/databind/PropertyNamingStrategies LOWER_DOT_CASE
