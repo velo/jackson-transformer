@@ -3,15 +3,24 @@ updates:
   - package-ecosystem: maven
     directory: /
     schedule:
-      interval: weekly
+      interval: daily
+    open-pull-requests-limit: 20
     cooldown:
       default-days: 14
+    groups:
+      maven-plugins:
+        patterns:
+          - "*-plugin"
     ignore:
+      # Runner compiles against the oldest launcher so it loads on JUnit 5.10+ projects
       - dependency-name: org.junit.platform:junit-platform-launcher
+      # Maven 3.10+ as the build's wrapper breaks the Central bundle
+      - dependency-name: org.apache.maven:apache-maven
+        versions: [">=3.10.0"]
   - package-ecosystem: gradle
     directory: /jackson-transformer-gradle-plugin
     schedule:
-      interval: weekly
+      interval: daily
     cooldown:
       default-days: 14
   - package-ecosystem: github-actions
@@ -20,6 +29,10 @@ updates:
       interval: weekly
     cooldown:
       default-days: 14
+    groups:
+      github-actions:
+        patterns:
+          - "*"
   - package-ecosystem: pip
     directory: /docs
     schedule:

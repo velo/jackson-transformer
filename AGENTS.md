@@ -79,3 +79,12 @@ Pushes to `main` deploy snapshots. Secrets: `GPG_PRIVATE_KEY`, `MAVEN_SETTINGS_S
 The `docs` job builds the site with `--strict` on every run. It publishes to the `gh-pages`
 branch with `mike`: `dev` on a push to `main`, and `<version>` plus the `latest` alias (the
 default) on a release.
+
+## Dependabot
+
+Every version Dependabot bumps lives where it can see it: Maven plugin and dependency versions as
+`<artifactId>.version` properties in the root `pom.xml`, Gradle plugin versions in
+`jackson-transformer-gradle-plugin/build.gradle.kts` and its wrapper, actions pinned by SHA in
+`.github/workflows`, docs tooling in `docs/requirements.txt`. Keep a hand-written version there.
+`auto-merge-dependabot.yml` approves each Dependabot PR and queues a squash merge that waits for
+the required checks; GitHub Actions bumps are merged by a human.
