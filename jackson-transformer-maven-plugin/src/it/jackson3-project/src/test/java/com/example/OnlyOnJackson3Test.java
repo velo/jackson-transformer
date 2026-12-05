@@ -8,7 +8,7 @@ import tools.jackson.databind.ObjectMapper;
 class OnlyOnJackson3Test {
 
   @Test
-  void given_jackson3Mapper_when_inspected_then_isJackson3() {
+  void given_defaultObjectMapper_when_packageNameRead_then_isToolsJacksonDatabind() {
     assertEquals("tools.jackson.databind", new ObjectMapper().getClass().getPackageName());
   }
 }

@@ -7,7 +7,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 /// Jackson 3 has no `setVisibility` on the mapper and no rebuild rule covers it.
 public class FieldVisibility {
 
-  public static ObjectMapper fieldsOnly() {
+  public static ObjectMapper createMapperWithAnyFieldVisibility() {
     var mapper = new ObjectMapper();
     mapper.setVisibility(PropertyAccessor.FIELD, Visibility.ANY);
     return mapper;

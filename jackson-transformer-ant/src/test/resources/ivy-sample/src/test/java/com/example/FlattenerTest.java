@@ -20,7 +20,7 @@ class FlattenerTest {
   }
 
   @Test
-  void given_testClasspath_when_run_then_keepsTheOriginalJackson() throws Exception {
+  void given_testClasspath_when_loadingJackson2ObjectMapperByName_then_classIsPresent() throws Exception {
     Class.forName(String.join(".", "com", "fasterxml", "jackson", "databind", "ObjectMapper"));
   }
 }

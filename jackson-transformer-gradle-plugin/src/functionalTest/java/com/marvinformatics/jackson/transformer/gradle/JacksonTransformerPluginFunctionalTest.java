@@ -109,8 +109,8 @@ class JacksonTransformerPluginFunctionalTest {
         import com.fasterxml.jackson.databind.ObjectMapper;
 
         public class LegacyJson {
-          public static String write(Object value) throws Exception {
-            return new ObjectMapper().writeValueAsString(value);
+          public static String serializeToJson(Object objectToSerialize) throws Exception {
+            return new ObjectMapper().writeValueAsString(objectToSerialize);
           }
         }
         """);
@@ -133,8 +133,9 @@ class JacksonTransformerPluginFunctionalTest {
 
         class LegacyTest {
           @Test
-          void libraryStillOnJackson2() throws Exception {
-            assertEquals("{\\"a\\":1}", LegacyJson.write(Map.of("a", 1)));
+          void given_skippedLibraryOnJackson2_when_transformedModuleCallsIt_then_itStillWritesJson()
+              throws Exception {
+            assertEquals("{\\"a\\":1}", LegacyJson.serializeToJson(Map.of("a", 1)));
           }
         }
         """);
@@ -147,7 +148,7 @@ class JacksonTransformerPluginFunctionalTest {
         import com.fasterxml.jackson.databind.SerializationFeature;
 
         public class Unsupported {
-          public ObjectMapper indent(ObjectMapper mapper) {
+          public ObjectMapper enableIndentOutput(ObjectMapper mapper) {
             return mapper.enable(SerializationFeature.INDENT_OUTPUT);
           }
         }
@@ -171,12 +172,12 @@ class JacksonTransformerPluginFunctionalTest {
   }
 
   private BuildResult build(String... arguments) {
-    var all = new ArrayList<>(List.of(arguments));
-    all.add("--stacktrace");
+    var gradleArguments = new ArrayList<>(List.of(arguments));
+    gradleArguments.add("--stacktrace");
     return GradleRunner.create()
         .withProjectDir(project.toFile())
         .withPluginClasspath()
-        .withArguments(all)
+        .withArguments(gradleArguments)
         .forwardOutput()
         .build();
   }

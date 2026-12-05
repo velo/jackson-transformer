@@ -1,6 +1,5 @@
 package com.marvinformatics.jackson.transformer.fixture;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import java.util.List;
@@ -46,10 +45,9 @@ public class PipelineSpec {
     return configuration;
   }
 
-  @JsonIgnore
-  public void setConfiguration(Map<String, String> flat) {
+  public void replaceConfigurationWithFlatMap(Map<String, String> flatConfiguration) {
     configuration = new ConfigNode();
-    flat.forEach(configuration::put);
+    flatConfiguration.forEach(configuration::put);
   }
 
   @Override
@@ -61,6 +59,6 @@ public class PipelineSpec {
         + ", memory="
         + memory
         + ", configuration="
-        + configuration.asFlatMap();
+        + configuration.flattenToDottedKeys();
   }
 }

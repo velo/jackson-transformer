@@ -14,27 +14,27 @@ public class ConfigNode extends ObjectNode {
     super(JsonNodeFactory.instance);
   }
 
-  /// Rejects dotted keys, which `asFlatMap` could not tell apart from nesting.
+  /// Rejects dotted keys, which `flattenToDottedKeys` could not tell apart from nesting.
   @Override
   public <T extends JsonNode> T setAll(Map<String, ? extends JsonNode> properties) {
-    properties.keySet().forEach(ConfigNode::requireUndotted);
+    properties.keySet().forEach(ConfigNode::rejectDottedKey);
     return super.setAll(properties);
   }
 
-  private static void requireUndotted(String key) {
+  private static void rejectDottedKey(String key) {
     if (key.contains(".")) {
       throw new IllegalArgumentException("Dotted key " + key);
     }
   }
 
   /// Flattens nested objects into `a.b.c` keys and joins array values with `;`.
-  public Map<String, String> asFlatMap() {
-    var result = new TreeMap<String, String>();
-    flatten(this, "", result);
-    return result;
+  public Map<String, String> flattenToDottedKeys() {
+    var flatEntries = new TreeMap<String, String>();
+    flatten(this, "", flatEntries);
+    return flatEntries;
   }
 
-  private static void flatten(JsonNode node, String prefix, Map<String, String> result) {
+  private static void flatten(JsonNode node, String prefix, Map<String, String> flatEntries) {
     if (node.isObject()) {
       var fields = node.fields();
       while (fields.hasNext()) {
@@ -42,14 +42,14 @@ public class ConfigNode extends ObjectNode {
         flatten(
             field.getValue(),
             prefix.isEmpty() ? field.getKey() : prefix + "." + field.getKey(),
-            result);
+            flatEntries);
       }
     } else if (node.isArray()) {
       var values = new ArrayList<String>();
       node.elements().forEachRemaining(element -> values.add(element.asText()));
-      result.put(prefix, String.join(";", values));
+      flatEntries.put(prefix, String.join(";", values));
     } else {
-      result.put(prefix, node.asText());
+      flatEntries.put(prefix, node.asText());
     }
   }
 }

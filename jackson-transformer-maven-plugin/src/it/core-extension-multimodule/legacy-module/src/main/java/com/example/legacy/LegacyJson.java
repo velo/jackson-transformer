@@ -5,7 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 public class LegacyJson {
 
-  public static String write(Object value) throws JsonProcessingException {
-    return new ObjectMapper().writeValueAsString(value);
+  public static String serializeToJson(Object objectToSerialize) throws JsonProcessingException {
+    return new ObjectMapper().writeValueAsString(objectToSerialize);
   }
 }

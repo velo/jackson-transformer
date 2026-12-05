@@ -21,7 +21,7 @@ class FlattenerTest {
   }
 
   @Test
-  void given_libraryStillOnJackson2_when_run_then_itKeepsWorking() throws Exception {
-    assertEquals("{\"a\":1}", LegacyJson.write(Map.of("a", 1)));
+  void given_mapWithOneEntry_when_legacyJsonSerializes_then_returnsCompactJsonObject() throws Exception {
+    assertEquals("{\"a\":1}", LegacyJson.serializeToJson(Map.of("a", 1)));
   }
 }

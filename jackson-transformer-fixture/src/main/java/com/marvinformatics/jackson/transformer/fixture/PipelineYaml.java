@@ -26,11 +26,11 @@ public class PipelineYaml {
     return mapper.readValue(yaml, Pipeline.class);
   }
 
-  public Pipeline read(URL yaml) throws IOException {
-    return mapper.readValue(yaml, Pipeline.class);
+  public Pipeline read(URL yamlUrl) throws IOException {
+    return mapper.readValue(yamlUrl, Pipeline.class);
   }
 
-  public String write(Pipeline pipeline) throws JsonProcessingException {
+  public String serializeToYaml(Pipeline pipeline) throws JsonProcessingException {
     return mapper.writeValueAsString(pipeline);
   }
 }

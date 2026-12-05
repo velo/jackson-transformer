@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 class OnlyOnJackson2Test {
 
   @Test
-  void given_jackson2Mapper_when_inspected_then_isJackson2() {
+  void given_newObjectMapper_when_packageNameRead_then_isJackson2Databind() {
     assertEquals("com.fasterxml.jackson.databind", new ObjectMapper().getClass().getPackageName());
   }
 }
