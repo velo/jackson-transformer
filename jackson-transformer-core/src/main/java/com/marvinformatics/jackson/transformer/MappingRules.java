@@ -48,16 +48,21 @@ public final class MappingRules {
   /// A static or instance field moved to another owner.
   public record FieldRule(String owner, String name, String newOwner, String newName) {}
 
+  /// A mutator of a mapper that Jackson 3 only offers on its builder.
+  public record RebuildRule(String owner, String mutatorName, String builderMethodName) {}
+
   private final List<PackageRule> packages;
   private final Map<String, String> types;
   private final List<MethodRule> methods;
   private final List<FieldRule> fields;
+  private final List<RebuildRule> rebuildRules;
 
   private MappingRules(
       List<PackageRule> packages,
       Map<String, String> types,
       List<MethodRule> methods,
-      List<FieldRule> fields) {
+      List<FieldRule> fields,
+      List<RebuildRule> rebuilds) {
     this.packages =
         packages.stream()
             .sorted(Comparator.comparingInt((PackageRule p) -> p.from().length()).reversed())
@@ -65,6 +70,7 @@ public final class MappingRules {
     this.types = Map.copyOf(types);
     this.methods = List.copyOf(methods);
     this.fields = List.copyOf(fields);
+    this.rebuildRules = List.copyOf(rebuilds);
   }
 
   public static MappingRules forDirection(Direction direction) {
@@ -87,6 +93,10 @@ public final class MappingRules {
 
   public List<FieldRule> fields() {
     return fields;
+  }
+
+  public List<RebuildRule> rebuildRules() {
+    return rebuildRules;
   }
 
   /// Maps an internal class name, or returns it unchanged.
@@ -149,7 +159,11 @@ public final class MappingRules {
                 f ->
                     new FieldRule(mapType(f.owner()), f.name(), mapType(f.newOwner()), f.newName()))
             .toList();
-    return new MappingRules(packages, types, mappedMethods, mappedFields);
+    var mappedRebuilds =
+        rebuildRules.stream()
+            .map(r -> new RebuildRule(mapType(r.owner()), r.mutatorName(), r.builderMethodName()))
+            .toList();
+    return new MappingRules(packages, types, mappedMethods, mappedFields, mappedRebuilds);
   }
 
   private MappingRules inverted(List<String> lines) {
@@ -185,7 +199,8 @@ public final class MappingRules {
         bidirectional.fields.stream()
             .map(f -> new FieldRule(f.newOwner(), f.newName(), f.owner(), f.name()))
             .toList();
-    return new MappingRules(invertedPackages, invertedTypes, invertedMethods, invertedFields);
+    return new MappingRules(
+        invertedPackages, invertedTypes, invertedMethods, invertedFields, List.of());
   }
 
   private static List<String> readLines() {
@@ -209,6 +224,7 @@ public final class MappingRules {
     var types = new LinkedHashMap<String, String>();
     var methods = new ArrayList<MethodRule>();
     var fields = new ArrayList<FieldRule>();
+    var rebuilds = new ArrayList<RebuildRule>();
     for (var line : lines) {
       var tokens = line.split("\\s+");
       var kind = tokens[0];
@@ -221,10 +237,11 @@ public final class MappingRules {
         case "type" -> types.put(tokens[1], tokens[2]);
         case "method" -> methods.add(method(tokens, line));
         case "field" -> fields.add(new FieldRule(tokens[1], tokens[2], tokens[3], tokens[4]));
+        case "rebuild" -> rebuilds.add(new RebuildRule(tokens[1], tokens[2], tokens[3]));
         default -> throw new IllegalStateException("Unknown mapping: " + line);
       }
     }
-    return new MappingRules(packages, types, methods, fields);
+    return new MappingRules(packages, types, methods, fields, rebuilds);
   }
 
   private static MethodRule method(String[] tokens, String line) {

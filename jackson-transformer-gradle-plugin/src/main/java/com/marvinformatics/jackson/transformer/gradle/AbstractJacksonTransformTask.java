@@ -55,6 +55,8 @@ public abstract class AbstractJacksonTransformTask extends DefaultTask {
                 + report.errors().size()
                 + " error(s); fix them, add excludes, or set failOnLinkError = false");
       }
+    } else if (!report.warnings().isEmpty()) {
+      getLogger().warn(report.format());
     } else {
       getLogger().info(report.format());
     }

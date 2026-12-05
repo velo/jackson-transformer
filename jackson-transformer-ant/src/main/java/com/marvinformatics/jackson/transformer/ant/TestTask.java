@@ -24,6 +24,7 @@ public class TestTask extends AbstractJacksonTask {
   private File testClasses;
   private File workDir;
   private String includes = "";
+  private String testExcludes = "";
   private String argLine = "";
 
   public void setClasses(File classes) {
@@ -44,6 +45,11 @@ public class TestTask extends AbstractJacksonTask {
     this.includes = includes;
   }
 
+  /// Comma-separated class name regular expressions of tests not to run.
+  public void setTestExcludes(String testExcludes) {
+    this.testExcludes = testExcludes;
+  }
+
   public void setArgLine(String argLine) {
     this.argLine = argLine;
   }
@@ -62,7 +68,7 @@ public class TestTask extends AbstractJacksonTask {
                 "build/jackson-transformer/" + direction.defaultClassifier());
     var transformedClasses = new File(work, "classes");
     var transformedTestClasses = new File(work, "test-classes");
-    var dependencies = swappedClasspath(direction);
+    var dependencies = combineTargetAndSourceClasspaths(direction);
     if (dependencies.stream().noneMatch(TestTask::hasLauncher)) {
       throw new BuildException(
           "Put junit-platform-launcher, in your JUnit version, on the classpath", getLocation());
@@ -89,6 +95,11 @@ public class TestTask extends AbstractJacksonTask {
     for (var include : includes.split(",")) {
       if (!include.isBlank()) {
         java.createArg().setValue(include.trim());
+      }
+    }
+    for (var exclude : testExcludes.split(",")) {
+      if (!exclude.isBlank()) {
+        java.createArg().setValue("!" + exclude.trim());
       }
     }
     log("Running tests against " + direction.defaultClassifier() + " classes");

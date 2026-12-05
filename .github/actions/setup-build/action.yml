@@ -1,0 +1,75 @@
+name: Setup build environment
+description: Install JDKs 17 and 25 and restore the Maven and Gradle wrapper and dependency caches
+
+inputs:
+  cache:
+    description: "require: fail on a cache miss; restore: restore what exists; warm-up: only look the caches up, for the warm-up job to fill"
+    default: require
+  gradle:
+    description: "true to restore the Gradle wrapper and dependency caches too"
+    default: "false"
+
+outputs:
+  mvnw-hit:
+    value: ${{ steps.mvnw.outputs.cache-hit }}
+  mvnw-key:
+    value: ${{ steps.mvnw.outputs.cache-primary-key }}
+  maven-hit:
+    value: ${{ steps.maven.outputs.cache-hit }}
+  maven-key:
+    value: ${{ steps.maven.outputs.cache-primary-key }}
+  gradlew-hit:
+    value: ${{ steps.gradlew.outputs.cache-hit }}
+  gradlew-key:
+    value: ${{ steps.gradlew.outputs.cache-primary-key }}
+  gradle-hit:
+    value: ${{ steps.gradle.outputs.cache-hit }}
+  gradle-key:
+    value: ${{ steps.gradle.outputs.cache-primary-key }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up JDKs 17 and 25
+      uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: |
+          17
+          25
+
+    - name: Restore Maven wrapper distribution
+      id: mvnw
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/wrapper
+        key: mvnw-${{ runner.os }}-${{ hashFiles('.mvn/wrapper/maven-wrapper.properties') }}
+        fail-on-cache-miss: ${{ inputs.cache == 'require' }}
+
+    - name: Restore Maven dependencies
+      id: maven
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.m2/repository
+        key: maven-deps-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml', '.github/workflows/build.yml') }}
+        lookup-only: ${{ inputs.cache == 'warm-up' }}
+        fail-on-cache-miss: ${{ inputs.cache == 'require' }}
+
+    - name: Restore Gradle wrapper distribution
+      id: gradlew
+      if: inputs.gradle == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.gradle/wrapper
+        key: gradlew-${{ runner.os }}-${{ hashFiles('jackson-transformer-gradle-plugin/gradle/wrapper/gradle-wrapper.properties') }}
+        fail-on-cache-miss: ${{ inputs.cache == 'require' }}
+
+    - name: Restore Gradle dependencies
+      id: gradle
+      if: inputs.gradle == 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.gradle/caches
+        key: gradle-deps-${{ runner.os }}-${{ hashFiles('jackson-transformer-gradle-plugin/*.gradle.kts', 'jackson-transformer-gradle-plugin/gradle.properties', 'jackson-transformer-gradle-plugin/gradle/wrapper/gradle-wrapper.properties', 'pom.xml', '.github/actions/setup-build/action.yml', '.github/workflows/build.yml') }}
+        lookup-only: ${{ inputs.cache == 'warm-up' }}
+        fail-on-cache-miss: ${{ inputs.cache == 'require' }}

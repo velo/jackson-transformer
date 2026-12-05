@@ -48,6 +48,9 @@
         <artifactId>@project.artifactId@</artifactId>
         <version>@project.version@</version>
         <extensions>true</extensions>
+        <configuration>
+          <classifier>j3</classifier>
+        </configuration>
       </plugin>
     </plugins>
   </build>

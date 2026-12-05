@@ -22,14 +22,14 @@ Load the tasks from `jackson-transformer-ant`, along with its dependencies (`jac
 
 | Attribute | Task | |
 |---|---|---|
-| `input`, `output` | transform | jar or class directory |
-| `classes`, `testclasses` | test | compiled main and test classes |
-| `classpath` / `classpathref` | both | your own classpath: it decides the direction, and its non-Jackson jars back the link check and the tests |
-| `targetclasspath` / `targetclasspathref` | both | the other major's Jackson jars, which replace yours |
+| `input`, `output` | transform | a jar file or a folder of classes |
+| `classes`, `testclasses` | test | the compiled main classes and test classes |
+| `classpath` / `classpathref` | both | your own classpath: it decides the direction. Its non-Jackson jars back the link check and the tests |
+| `targetclasspath` / `targetclasspathref` | both | the Jackson jars from the other major version; they replace yours for `transform`, and they come first during `test` |
 | `to` | both | `3` or `2`, instead of detecting it |
-| `excludes` | both | comma-separated class globs whose link errors only warn |
-| `jackson2defaults`, `failonlinkerror` | both | as for Maven |
-| `includes`, `argline`, `workdir` | test | test class regexes, JVM arguments of the fork, output directory |
+| `excludes` | both | a comma-separated list of class patterns. If these have link errors, the tool only shows a warning |
+| `jackson2defaults`, `failonlinkerror` | both | works the same way as in Maven |
+| `includes`, `testexcludes`, `argline`, `workdir` | test | test class regexes to run or skip, JVM arguments for the fork, and the output folder |
 
 The tasks find the direction in this order: the version of a `jackson-core` or
 `jackson-databind` jar on `classpath`, read from its `META-INF/maven/**/pom.properties` or its

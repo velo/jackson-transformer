@@ -6,6 +6,10 @@ library, a CLI, a Maven extension and plugin, Gradle settings and project plugin
 It can also run your existing unit tests against the transformed classes to prove the result
 works.
 
+It exists so a library can support both major versions of Jackson without maintaining two code
+bases. You build against one version. Then, you publish the normal jar and a classifier jar for the
+other version.
+
 **Documentation: <https://velo.github.io/jackson-transformer/>**
 
 There is nothing to configure: a project on Jackson 2 gets a `jackson3` jar, a project on
@@ -48,6 +52,30 @@ derived from OpenRewrite's `UpgradeJackson_2_3` recipe. The 3 → 2 direction in
 ## Maven extension
 
 ```xml
+<!-- pom.xml -->
+<build>
+  <plugins>
+    <plugin>
+      <groupId>com.marvinformatics.jackson</groupId>
+      <artifactId>jackson-transformer-maven-plugin</artifactId>
+      <version>VERSION</version>
+      <extensions>true</extensions>
+    </plugin>
+  </plugins>
+</build>
+```
+
+Every `jar` module gets the `transform` goal bound to `package`. This goal attaches the `jackson3`
+or `jackson2` jar for `install` or `deploy`. It also gets the `test` goal bound to `verify`. If a
+module does not use Jackson, it is skipped.
+
+To opt a module out, set `jackson-transformer.skip=true`. To skip only the tests, set
+`jackson-transformer.test.skip=true`.
+
+You can also apply this to the entire build without changing the pom. To do this, use the same
+plugin listed in `.mvn/extensions.xml`:
+
+```xml
 <!-- .mvn/extensions.xml -->
 <extensions>
   <extension>
@@ -58,11 +86,13 @@ derived from OpenRewrite's `UpgradeJackson_2_3` recipe. The 3 → 2 direction in
 </extensions>
 ```
 
-No pom changes are needed. Every `jar` module gets `transform` bound to `package`, which attaches
-the `jackson3` or `jackson2` jar for `install`/`deploy`, and `test` bound to `verify`. A module
-without Jackson is skipped. To opt a module out, set `jackson-transformer.skip=true`; to skip
-only the tests, set `jackson-transformer.test.skip=true`. The plugin declared with
-`<extensions>true</extensions>` does the same for one project.
+List parameters are user properties too. Separate their values with commas.
+
+For example:
+`-Djackson-transformer.excludes=com/example/legacy/**` or
+`-Djackson-transformer.testExcludes=.*KubeApiTest`
+
+Maven 3.9, 3.10, and 4 are supported and tested.
 
 ## Maven plugin
 
@@ -119,7 +149,7 @@ the jar; no Ivy plugin is needed. See [Ant and Ivy](https://velo.github.io/jacks
 java -jar jackson-transformer-cli.jar app.jar app-jackson3.jar
 java -jar jackson-transformer-cli.jar classes/ classes-jackson3/ --to 3 \
     --classpath jackson-databind-3.jar:jackson-core-3.jar:jackson-dataformat-yaml-3.jar \
-    --exclude '**.CrdCompatibilityChecker' --jackson2-defaults
+    --exclude '**.LegacyLoader' --jackson2-defaults
 ```
 
 Without `--to` the target is detected from the classes the input references. Without
@@ -130,8 +160,7 @@ when the direction cannot be detected.
 ## Limitations
 
 Anything the transformer cannot rewrite is reported by the link check instead of being guessed.
-See [Limitations](https://velo.github.io/jackson-transformer/latest/limitations/) and the
-[Flink case study](https://velo.github.io/jackson-transformer/latest/flink-case-study/).
+See [Limitations](https://velo.github.io/jackson-transformer/latest/limitations/).
 
 ## Building
 

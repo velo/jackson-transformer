@@ -2,7 +2,9 @@ package com.marvinformatics.jackson.transformer;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.marvinformatics.jackson.transformer.DirectionDetector.Coordinate;
 import com.marvinformatics.jackson.transformer.JacksonArtifacts.Swap;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class JacksonArtifactsTest {
@@ -45,5 +47,22 @@ class JacksonArtifactsTest {
   void given_unrelatedArtifact_when_swapped_then_kept() {
     assertThat(JacksonArtifacts.swap(Direction.TO_JACKSON_3, "org.slf4j", "slf4j-api"))
         .isEqualTo(new Swap.Keep());
+  }
+
+  @Test
+  void given_jackson2Coordinates_when_counterpartsFor3_then_databindAndReplacedArtifactsOnly() {
+    var coordinates =
+        List.of(
+            new Coordinate("com.fasterxml.jackson.dataformat", "jackson-dataformat-yaml", "2.18.0"),
+            new Coordinate("com.fasterxml.jackson.datatype", "jackson-datatype-jsr310", "2.18.0"),
+            new Coordinate("com.fasterxml.jackson.core", "jackson-annotations", "2.18.0"),
+            new Coordinate("org.slf4j", "slf4j-api", "2.0.0"));
+
+    var counterparts = JacksonArtifacts.counterparts(Direction.TO_JACKSON_3, coordinates);
+
+    assertThat(counterparts)
+        .containsExactly(
+            "tools.jackson.core:jackson-databind",
+            "tools.jackson.dataformat:jackson-dataformat-yaml");
   }
 }

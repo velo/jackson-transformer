@@ -1,17 +1,23 @@
 # Getting started
 
-This example takes a library on Jackson 2 and also ships it for Jackson 3. Add one file to the
-Maven build:
+This example takes a library on Jackson 2 and also ships it for Jackson 3. Add the plugin as a
+build extension:
 
-```xml title=".mvn/extensions.xml"
-<extensions>
-  <extension>
-    <groupId>com.marvinformatics.jackson</groupId>
-    <artifactId>jackson-transformer-maven-plugin</artifactId>
-    <version>VERSION</version>
-  </extension>
-</extensions>
+```xml title="pom.xml"
+<build>
+  <plugins>
+    <plugin>
+      <groupId>com.marvinformatics.jackson</groupId>
+      <artifactId>jackson-transformer-maven-plugin</artifactId>
+      <version>VERSION</version>
+      <extensions>true</extensions>
+    </plugin>
+  </plugins>
+</build>
 ```
+
+To try it without changing the pom, list the same plugin in `.mvn/extensions.xml` instead; see
+[Maven extension](maven-extension.md#without-a-pom-change).
 
 Then build as usual:
 
@@ -47,7 +53,8 @@ The build does three things:
    Jackson 3. A project that uses 3.x gets a `jackson2` jar instead.
 2. **Transforms and link-checks** the jar against the other major's Jackson. If any reference
    cannot be resolved, the build fails. A class that is only half migrated never ships.
-3. **Runs your tests** against the transformed classes with the other major on the classpath.
+3. **Runs your tests** against the transformed classes with the other major added to the test
+   classpath. Your own Jackson stays, so a test library still on it keeps working.
 
 When the link check fails, read [How it works](how-it-works.md#4-link-check) and
 [Limitations](limitations.md). You can fix the code, exclude a class that never runs, or set

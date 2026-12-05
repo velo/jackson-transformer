@@ -11,7 +11,7 @@ references are exact.
 ```shell
 java -jar jackson-transformer-cli.jar classes/ classes-jackson3/ --to 3 \
     --classpath jackson-databind-3.jar:jackson-core-3.jar:jackson-dataformat-yaml-3.jar \
-    --exclude '**.CrdCompatibilityChecker' --jackson2-defaults
+    --exclude '**.LegacyLoader' --jackson2-defaults
 ```
 
 | Option | |

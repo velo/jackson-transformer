@@ -31,6 +31,9 @@ final class CallSiteRewriter {
       "tools/jackson/databind/json/JsonMapper$Builder";
 
   private static final String ITERATOR = "java/util/Iterator";
+  private static final String URL_INTERNAL_NAME = "java/net/URL";
+  private static final String INPUT_STREAM_INTERNAL_NAME = "java/io/InputStream";
+  private static final Set<String> URL_READS = Set.of("readTree", "readValue", "readValues");
   private static final Set<String> COLLECTIONS =
       Set.of("java/util/Collection", "java/util/Set", "java/util/List", "java/lang/Iterable");
 
@@ -40,6 +43,7 @@ final class CallSiteRewriter {
   private final boolean jackson2Defaults;
   private final Map<String, Boolean> managed = new HashMap<>();
   private final List<String> notes = new ArrayList<>();
+  private final MapperMutators mapperMutatorRewriter;
   private int rewrites;
 
   CallSiteRewriter(
@@ -48,6 +52,7 @@ final class CallSiteRewriter {
     this.rules = rules;
     this.direction = direction;
     this.jackson2Defaults = jackson2Defaults;
+    this.mapperMutatorRewriter = new MapperMutators(index, rules.rebuildRules(), notes);
   }
 
   List<String> notes() {
@@ -55,7 +60,7 @@ final class CallSiteRewriter {
   }
 
   int rewrites() {
-    return rewrites;
+    return rewrites + mapperMutatorRewriter.getRewrittenCallCount();
   }
 
   void renameOverrides(ClassNode node) {
@@ -92,6 +97,7 @@ final class CallSiteRewriter {
       if (method.instructions == null) {
         continue;
       }
+      mapperMutatorRewriter.rewriteMutatorCallsToRebuild(node, method);
       for (var insn : method.instructions.toArray()) {
         if (insn instanceof MethodInsnNode call) {
           rewriteCall(node, method, call);
@@ -149,6 +155,9 @@ final class CallSiteRewriter {
         return;
       }
     }
+    if (tryRewriteUrlReadToStreamHelper(node, method, call)) {
+      return;
+    }
     var next = nextReal(call);
     var popsResult = next != null && next.getOpcode() == Opcodes.POP;
     compatible(
@@ -161,9 +170,30 @@ final class CallSiteRewriter {
         .ifPresent(candidate -> adaptReturn(method, call, candidate.descriptor(), next));
   }
 
-  /// Jackson 3 returns a collection where Jackson 2 returns an iterator; a call used as a
-  // collection
-  /// gets the iterator copied into an unmodifiable one by a helper added to the calling class.
+  /// Jackson 3 dropped the `URL` overloads of `readTree`, `readValue` and `readValues`; the call
+  /// goes through a helper that opens the stream, and closes it unless the result reads lazily.
+  private boolean tryRewriteUrlReadToStreamHelper(
+      ClassNode node, MethodNode method, MethodInsnNode call) {
+    var arguments = Type.getArgumentTypes(call.desc);
+    if (!URL_READS.contains(call.name)
+        || call.getOpcode() == Opcodes.INVOKESTATIC
+        || arguments.length == 0
+        || !URL_INTERNAL_NAME.equals(arguments[0].getInternalName())) {
+      return false;
+    }
+    arguments[0] = Type.getObjectType(INPUT_STREAM_INTERNAL_NAME);
+    var streamDescriptor = Type.getMethodDescriptor(Type.getReturnType(call.desc), arguments);
+    if (!index.resolveMethod(call.owner, call.name, streamDescriptor).isFound()) {
+      return false;
+    }
+    var helper = UrlReadBridgeGenerator.getOrAddUrlReadHelper(node, call, streamDescriptor);
+    method.instructions.set(call, SyntheticHelpers.invoke(node, helper));
+    rewrites++;
+    return true;
+  }
+
+  /// Jackson 3 returns a collection where Jackson 2 returns an iterator; a helper added to the
+  /// calling class copies the iterator into an unmodifiable collection.
   private void collectIterator(
       ClassNode node, MethodNode method, MethodInsnNode call, MethodRule rule) {
     var collection = Type.getReturnType(call.desc);
@@ -175,14 +205,7 @@ final class CallSiteRewriter {
     var helper = collector(node, collection);
     call.name = rule.newName();
     call.desc = rule.newDescriptor();
-    method.instructions.insert(
-        call,
-        new MethodInsnNode(
-            Opcodes.INVOKESTATIC,
-            node.name,
-            helper.name,
-            helper.desc,
-            (node.access & Opcodes.ACC_INTERFACE) != 0));
+    method.instructions.insert(call, SyntheticHelpers.invoke(node, helper));
     rewrites++;
   }
 
@@ -190,18 +213,12 @@ final class CallSiteRewriter {
     var isSet = "java/util/Set".equals(collection.getInternalName());
     var name = isSet ? "jackson$toSet" : "jackson$toList";
     var descriptor = "(L" + ITERATOR + ";)" + collection.getDescriptor();
-    for (var existing : node.methods) {
-      if (existing.name.equals(name) && existing.desc.equals(descriptor)) {
-        return existing;
-      }
-    }
-    var helper =
-        new MethodNode(
-            Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC,
-            name,
-            descriptor,
-            null,
-            null);
+    return SyntheticHelpers.getOrAdd(
+        node, name, descriptor, () -> collectorBody(name, descriptor, isSet));
+  }
+
+  private static MethodNode collectorBody(String name, String descriptor, boolean isSet) {
+    var helper = SyntheticHelpers.privateStatic(name, descriptor);
     if (isSet) {
       helper.visitTypeInsn(Opcodes.NEW, "java/util/LinkedHashSet");
       helper.visitInsn(Opcodes.DUP);
@@ -257,7 +274,6 @@ final class CallSiteRewriter {
           false);
     }
     helper.visitInsn(Opcodes.ARETURN);
-    node.methods.add(helper);
     return helper;
   }
 

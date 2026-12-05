@@ -1,5 +1,8 @@
 package com.marvinformatics.jackson.transformer;
 
+import com.marvinformatics.jackson.transformer.DirectionDetector.Coordinate;
+import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
@@ -47,6 +50,19 @@ public final class JacksonArtifacts {
         .findFirst()
         .<Swap>map(e -> new Swap.Replace(e.getKey(), artifactId))
         .orElse(new Swap.Keep());
+  }
+
+  /// `databind` plus the target-major `groupId:artifactId` of every coordinate [#swap] replaces.
+  public static Set<String> counterparts(Direction direction, Collection<Coordinate> coordinates) {
+    var counterparts = new LinkedHashSet<String>();
+    counterparts.add(databind(direction));
+    for (var coordinate : coordinates) {
+      if (swap(direction, coordinate.groupId(), coordinate.artifactId())
+          instanceof Swap.Replace replace) {
+        counterparts.add(replace.groupId() + ":" + replace.artifactId());
+      }
+    }
+    return counterparts;
   }
 
   /// The target `jackson-databind`, which the link check always needs.

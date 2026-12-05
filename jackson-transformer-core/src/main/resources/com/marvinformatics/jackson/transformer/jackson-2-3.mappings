@@ -10,6 +10,10 @@
 #   type[>]    FROM TO
 #   method[>]  OWNER NAME DESC|* NEW_NAME [NEW_DESC|* [THEN_OWNER.THEN_NAME THEN_DESC]]
 #   field[>]   OWNER NAME NEW_OWNER NEW_NAME
+#   rebuild>   OWNER NAME BUILDER_NAME
+#
+# A rebuild rule turns a mutator of the (immutable in Jackson 3) mapper into
+# `mapper.rebuild().BUILDER_NAME(..).build()`, stored back where the receiver came from.
 #
 # Method and field rules only fire where the original reference does not link against the
 # target Jackson, so deprecated-but-present methods keep their exact behaviour.
@@ -118,3 +122,26 @@ field> com/fasterxml/jackson/databind/PropertyNamingStrategy LOWER_CAMEL_CASE co
 field> com/fasterxml/jackson/databind/PropertyNamingStrategy LOWER_CASE com/fasterxml/jackson/databind/PropertyNamingStrategies LOWER_CASE
 field> com/fasterxml/jackson/databind/PropertyNamingStrategy KEBAB_CASE com/fasterxml/jackson/databind/PropertyNamingStrategies KEBAB_CASE
 field> com/fasterxml/jackson/databind/PropertyNamingStrategy LOWER_DOT_CASE com/fasterxml/jackson/databind/PropertyNamingStrategies LOWER_DOT_CASE
+
+rebuild> com/fasterxml/jackson/databind/ObjectMapper registerModule addModule
+rebuild> com/fasterxml/jackson/databind/ObjectMapper registerModules addModules
+rebuild> com/fasterxml/jackson/databind/ObjectMapper configure configure
+rebuild> com/fasterxml/jackson/databind/ObjectMapper enable enable
+rebuild> com/fasterxml/jackson/databind/ObjectMapper disable disable
+rebuild> com/fasterxml/jackson/databind/ObjectMapper addMixIn addMixIn
+rebuild> com/fasterxml/jackson/databind/ObjectMapper addHandler addHandler
+rebuild> com/fasterxml/jackson/databind/ObjectMapper setPropertyNamingStrategy propertyNamingStrategy
+rebuild> com/fasterxml/jackson/databind/ObjectMapper setSerializationInclusion changeDefaultPropertyInclusion
+rebuild> com/fasterxml/jackson/databind/ObjectMapper setDateFormat defaultDateFormat
+rebuild> com/fasterxml/jackson/databind/ObjectMapper setTimeZone defaultTimeZone
+rebuild> com/fasterxml/jackson/databind/ObjectMapper setLocale defaultLocale
+rebuild> com/fasterxml/jackson/databind/ObjectMapper setInjectableValues injectableValues
+rebuild> com/fasterxml/jackson/databind/ObjectMapper setNodeFactory nodeFactory
+rebuild> com/fasterxml/jackson/databind/ObjectMapper setFilterProvider filterProvider
+rebuild> com/fasterxml/jackson/databind/ObjectMapper setAnnotationIntrospector annotationIntrospector
+rebuild> com/fasterxml/jackson/databind/ObjectMapper setTypeFactory typeFactory
+rebuild> com/fasterxml/jackson/databind/ObjectMapper setHandlerInstantiator handlerInstantiator
+rebuild> com/fasterxml/jackson/databind/ObjectMapper setPolymorphicTypeValidator polymorphicTypeValidator
+rebuild> com/fasterxml/jackson/databind/ObjectMapper activateDefaultTyping activateDefaultTyping
+rebuild> com/fasterxml/jackson/databind/ObjectMapper setDefaultMergeable defaultMergeable
+rebuild> com/fasterxml/jackson/databind/ObjectMapper setDefaultLeniency defaultLeniency

@@ -36,6 +36,32 @@ A rule applies only when the original reference does not resolve against the tar
   overload is used, with a cast where needed.
 - An override of a method that is `final` in the target is renamed, for example `asText()` →
   `asString()`.
+- Jackson 3 dropped `readTree(URL)`, `readValue(URL, …)` and `readValues(URL, …)` on a mapper or
+  reader. These calls read from `url.openStream()` instead. A private helper function closes the
+  stream. However, for `readValues`, the iterator keeps the stream open to continue reading.
+
+## Mapper mutators
+
+Jackson 3 mappers are immutable: they cannot be changed after they are made. Methods like
+`registerModule`, `configure`, `enable`, `disable`, `setSerializationInclusion`, and
+`setPropertyNamingStrategy` are no longer on the mapper itself. These methods, along with the other
+setters listed as `rebuild>` rules, have moved to the builder.
+
+From 2 to 3, a call such as `mapper.registerModule(m)` becomes a private helper. That helper runs
+`mapper.rebuild().addModule(m).build()`. The result is then stored back where the mapper came from:
+
+| Receiver | Rewritten |
+|---|---|
+| a local variable (not a parameter) | yes |
+| a field of this class, `this.mapper` or static | yes; a `final` one loses `final`, with a note |
+| `new ObjectMapper()…` chained | yes, nothing to store |
+| the result of a method call | yes, with a note that the original is unchanged |
+| a parameter, another object's field, a `final` field of another class | no, the link check reports it |
+| an interface constant, outside the interface's initializer | no, the link check reports it |
+
+If you take a reader, writer, or alias from the mapper before the call, it will keep the old
+configuration. Any other reference to that same mapper will also keep the old configuration. The
+build notes an alias held in another local variable.
 
 ## 3. Defaults
 

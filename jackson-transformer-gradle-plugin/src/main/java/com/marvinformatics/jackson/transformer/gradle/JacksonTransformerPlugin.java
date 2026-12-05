@@ -16,6 +16,7 @@ import java.util.Set;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.Configuration;
+import org.gradle.api.artifacts.Dependency;
 import org.gradle.api.artifacts.component.ModuleComponentSelector;
 import org.gradle.api.artifacts.result.ResolvedComponentResult;
 import org.gradle.api.artifacts.result.ResolvedDependencyResult;
@@ -40,7 +41,14 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
   public void apply(Project project) {
     var extension =
         project.getExtensions().create("jacksonTransformer", JacksonTransformerExtension.class);
-    extension.getExcludes().convention(List.of());
+    extension
+        .getExcludes()
+        .convention(
+            project
+                .getProviders()
+                .gradleProperty("jackson-transformer.excludes")
+                .map(value -> List.of(value.split(",")))
+                .orElse(List.of()));
     extension.getJackson2Defaults().convention(false);
     extension.getFailOnLinkError().convention(true);
     extension.getJacksonVersion().convention(extension.getTo().map(JacksonTransformerPlugin::defaultVersion));
@@ -65,7 +73,8 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
     var runtime =
         swapped(project, extension, "jacksonTransformerRuntimeClasspath", main.getRuntimeClasspathConfigurationName());
     var testRuntime =
-        swapped(project, extension, "jacksonTransformerTestRuntimeClasspath", test.getRuntimeClasspathConfigurationName());
+        createClasspathWithBothJacksonMajors(
+            project, extension, "jacksonTransformerTestRuntimeClasspath", test.getRuntimeClasspathConfigurationName());
     var work = project.getLayout().getBuildDirectory().dir(extension.getClassifier().map(c -> "jackson-transformer/" + c));
 
     var jar = project.getTasks().named(JavaPlugin.JAR_TASK_NAME, Jar.class);
@@ -196,6 +205,30 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
             });
     return configuration;
   }
+
+  /// Both majors stay, since other libraries on a test classpath may still need the source one.
+  private static Configuration createClasspathWithBothJacksonMajors(
+      Project project, JacksonTransformerExtension extension, String configurationName, String sourceConfigurationName) {
+    var sourceConfiguration = project.getConfigurations().getByName(sourceConfigurationName);
+    var configuration = project.getConfigurations().create(configurationName);
+    configuration.setCanBeConsumed(false);
+    configuration.extendsFrom(sourceConfiguration);
+    configuration
+        .getDependencies()
+        .addAllLater(
+            root(sourceConfiguration)
+                .zip(
+                    extension.getTo().zip(extension.getJacksonVersion(), TargetJackson::new),
+                    (sourceRoot, targetMajorAndVersion) ->
+                        JacksonArtifacts.counterparts(Direction.of(targetMajorAndVersion.major()), coordinates(sourceRoot))
+                            .stream()
+                            .map(module -> (Dependency) project.getDependencies()
+                                .create(module + ":" + targetMajorAndVersion.version()))
+                            .toList()));
+    return configuration;
+  }
+
+  private record TargetJackson(String major, String version) {}
 
   private static Provider<ResolvedComponentResult> root(Configuration configuration) {
     return configuration.getIncoming().getResolutionResult().getRootComponent();

@@ -7,6 +7,7 @@ on:
       - main
   release:
     types: [published]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -16,28 +17,246 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  warm-up:
     runs-on: ubuntu-latest
-    env:
-      PUBLISH: ${{ github.event_name != 'pull_request' }}
+    timeout-minutes: 20
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up JDK 25
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - name: Look up the caches
+        id: setup
+        uses: ./.github/actions/setup-build
         with:
-          distribution: temurin
-          java-version: |
-            17
-            25
-          cache: maven
+          cache: warm-up
+          gradle: 'true'
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - name: Download Maven wrapper distribution
+        if: steps.setup.outputs.mvnw-hit != 'true'
+        run: for attempt in 1 2 3; do ./mvnw -B --version && exit 0; sleep $((attempt * 10)); done; exit 1
+
+      - name: Save Maven wrapper distribution
+        if: steps.setup.outputs.mvnw-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/wrapper
+          key: ${{ steps.setup.outputs.mvnw-key }}
+
+      # Surefire resolves its JUnit provider only when tests run, and the Gradle build reads the core from mavenLocal
+      - name: Install the reactor with its tests
+        if: steps.setup.outputs.maven-hit != 'true' || steps.setup.outputs.gradle-hit != 'true'
+        run: ./mvnw -B -T 1C install -Dinvoker.skip
+
+      - name: Download the javadoc plugin for the core
+        if: steps.setup.outputs.maven-hit != 'true'
+        run: ./mvnw -B -f jackson-transformer-core/pom.xml org.apache.maven.plugins:maven-javadoc-plugin:javadoc
+
+      - name: Download the javadoc plugin for the Ant tasks
+        if: steps.setup.outputs.maven-hit != 'true'
+        run: ./mvnw -B -f jackson-transformer-ant/pom.xml org.apache.maven.plugins:maven-javadoc-plugin:javadoc
+
+      - name: Download the versions plugin the docs job sets a release version with
+        if: steps.setup.outputs.maven-hit != 'true'
+        run: |
+          ./mvnw -B org.codehaus.mojo:versions-maven-plugin:set -DnewVersion=0.0.0 -DprocessAllModules -DgenerateBackupPoms=false
+          git checkout -- .
+
+      - name: Download Gradle wrapper distribution
+        if: steps.setup.outputs.gradlew-hit != 'true'
+        run: ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin --version
+
+      - name: Save Gradle wrapper distribution
+        if: steps.setup.outputs.gradlew-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/wrapper
+          key: ${{ steps.setup.outputs.gradlew-key }}
+
+      - name: Download Gradle dependencies with the plugin build and its javadoc
+        if: steps.setup.outputs.gradle-hit != 'true'
+        run: ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin build javadoc
+
+      - name: Stop the Gradle daemon
+        if: steps.setup.outputs.gradle-hit != 'true'
+        run: ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin --stop
+
+      - name: Save Gradle dependencies
+        if: steps.setup.outputs.gradle-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/caches
+          key: ${{ steps.setup.outputs.gradle-key }}
+
+      - name: Drop this build's own artifacts from the Maven repository
+        if: steps.setup.outputs.maven-hit != 'true'
+        run: rm -rf ~/.m2/repository/com/marvinformatics/jackson
+
+      - name: Save Maven dependencies
+        if: steps.setup.outputs.maven-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.setup.outputs.maven-key }}
+
+  test:
+    needs: warm-up
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup build environment
+        uses: ./.github/actions/setup-build
+
+      - name: Format check, unit and acceptance tests
+        run: ./mvnw -B -o -T 1C install -Dinvoker.skip
+
+  maven-its:
+    name: maven-its (${{ matrix.maven }})
+    needs: warm-up
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        maven: ['3.9', '3.10', '4']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup build environment
+        uses: ./.github/actions/setup-build
+
+      - name: Install the reactor
+        run: ./mvnw -B -o -T 1C install -DskipTests -Dinvoker.skip
+
+      - name: Cache the Maven ${{ matrix.maven }} distribution and what it downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/wrapper/dists
+            ~/.m2/repository
+            ~/.m2/it-repository
+            !~/.m2/repository/com/marvinformatics/jackson
+            !~/.m2/it-repository/com/marvinformatics/jackson
+            !~/.m2/it-repository/com/example
+          key: maven-its-${{ runner.os }}-${{ matrix.maven }}-${{ hashFiles(format('ci/maven-{0}/Dockerfile', matrix.maven), '**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+
+      - name: Run the invoker ITs on Maven ${{ matrix.maven }}
+        run: scripts/maven-its.sh ci/maven-${{ matrix.maven }}
+
+  gradle:
+    needs: warm-up
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup build environment
+        uses: ./.github/actions/setup-build
+        with:
+          gradle: 'true'
+
+      - name: Install the reactor
+        run: ./mvnw -B -o -T 1C install -DskipTests -Dinvoker.skip
+
+      - name: Build Gradle plugin
+        run: ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin --offline build
+
+  docs:
+    needs: warm-up
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup build environment
+        uses: ./.github/actions/setup-build
+        with:
+          gradle: 'true'
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
+
+      - name: Set release version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: ./mvnw -B -o org.codehaus.mojo:versions-maven-plugin:set -DnewVersion="${TAG#v}" -DprocessAllModules
+
+      - name: Install the reactor
+        run: ./mvnw -B -o -T 1C install -DskipTests -Dinvoker.skip
+
+      - name: Javadoc of the core
+        run: ./mvnw -B -o -f jackson-transformer-core/pom.xml org.apache.maven.plugins:maven-javadoc-plugin:javadoc
+
+      - name: Javadoc of the Ant tasks
+        run: ./mvnw -B -o -f jackson-transformer-ant/pom.xml org.apache.maven.plugins:maven-javadoc-plugin:javadoc
+
+      - name: Javadoc of the Gradle plugin
+        run: ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin --offline javadoc
+
+      - name: Collect the javadoc into docs/api
+        run: scripts/ci-reference-docs.sh collect
+
+      - name: Install MkDocs
+        run: pip install -r docs/requirements.txt
+
+      - name: Build docs
+        run: mkdocs build --strict
+
+      - name: Upload the javadoc for publish-docs
+        if: github.event_name == 'push' || github.event_name == 'release'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: docs-api
+          path: docs/api
+          retention-days: 1
+
+  build:
+    if: always()
+    needs: [test, maven-its, gradle]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the tests, every Maven version and the Gradle plugin to pass
+        run: >-
+          test "${{ needs.test.result }}" = success
+          && test "${{ needs.maven-its.result }}" = success
+          && test "${{ needs.gradle.result }}" = success
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch'
+    needs: [build, docs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Require a semantic version tag on main
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::release tag $TAG is not vMAJOR.MINOR.PATCH[-prerelease]"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::release tag $TAG does not point at a commit on main"; exit 1; }
+
+      - name: Setup build environment
+        uses: ./.github/actions/setup-build
+        with:
+          cache: restore
+          gradle: 'true'
 
       - name: Import GPG key
-        if: env.PUBLISH == 'true'
         env:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
         run: |
@@ -46,7 +265,6 @@ jobs:
           echo "pinentry-mode loopback" >> ~/.gnupg/gpg.conf
 
       - name: Generate settings.xml
-        if: env.PUBLISH == 'true'
         env:
           CENTRAL_SERVER: ${{ secrets.MAVEN_SETTINGS_SERVER_CENTRAL }}
         run: |
@@ -61,16 +279,8 @@ jobs:
           echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
           ./mvnw -B -U org.codehaus.mojo:versions-maven-plugin:set -DnewVersion="${TAG#v}" -DprocessAllModules
 
-      - name: Build and test
-        if: env.PUBLISH != 'true'
-        run: ./mvnw -B install
-
-      - name: Build, test and deploy
-        if: env.PUBLISH == 'true'
-        run: ./mvnw -B deploy -Prelease
-
-      - name: Build Gradle plugin
-        run: ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin build
+      - name: Deploy
+        run: ./mvnw -B deploy -Prelease -DskipTests -Dinvoker.skip
 
       - name: Publish Gradle plugin
         if: github.event_name == 'release'
@@ -82,9 +292,11 @@ jobs:
           -Pversion="$VERSION"
           -Pgradle.publish.key="$GRADLE_PUBLISH_KEY" -Pgradle.publish.secret="$GRADLE_PUBLISH_SECRET"
 
-  docs:
-    needs: build
+  publish-docs:
+    if: github.event_name == 'push' || github.event_name == 'release'
+    needs: [build, docs, deploy]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: write
     steps:
@@ -92,18 +304,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-
-      - name: Set up JDK 25
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: |
-            17
-            25
-          cache: maven
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -112,35 +313,22 @@ jobs:
           cache: pip
           cache-dependency-path: docs/requirements.txt
 
-      - name: Set release version
-        if: github.event_name == 'release'
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
-          ./mvnw -B -U org.codehaus.mojo:versions-maven-plugin:set -DnewVersion="${TAG#v}" -DprocessAllModules
+      - name: Download the javadoc the docs job built
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-api
+          path: docs/api
 
-      - name: Generate reference docs
-        run: |
-          ./mvnw -B -q install -DskipTests -Dinvoker.skip
-          ./mvnw -B -q -U -f jackson-transformer-core/pom.xml org.apache.maven.plugins:maven-javadoc-plugin:javadoc
-          ./mvnw -B -q -U -f jackson-transformer-ant/pom.xml org.apache.maven.plugins:maven-javadoc-plugin:javadoc
-          ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin javadoc
-          mkdir -p docs/api
-          cp -r jackson-transformer-core/target/reports/apidocs docs/api/core
-          cp -r jackson-transformer-ant/target/reports/apidocs docs/api/ant
-          cp -r jackson-transformer-gradle-plugin/build/docs/javadoc docs/api/gradle-plugin
-
-      - name: Build docs
-        run: |
-          pip install -r docs/requirements.txt
-          mkdocs build --strict
+      - name: Install mike
+        run: pip install -r docs/requirements.txt
 
       - name: Configure git for mike
-        if: github.event_name != 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
 
       - name: Publish dev docs
         if: github.event_name == 'push'
@@ -148,6 +336,8 @@ jobs:
 
       - name: Publish release docs
         if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
         run: |
-          mike deploy --push --update-aliases "$VERSION" latest
+          mike deploy --push --update-aliases "${TAG#v}" latest
           mike set-default --push latest

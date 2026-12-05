@@ -4,7 +4,7 @@
 
   <groupId>com.marvinformatics.jackson</groupId>
   <artifactId>jackson-transformer-parent</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>1.0-SNAPSHOT</version>
   <packaging>pom</packaging>
 
   <name>Jackson Transformer</name>
@@ -34,6 +34,7 @@
     <module>jackson-transformer-junit-runner</module>
     <module>jackson-transformer-maven-plugin</module>
     <module>jackson-transformer-ant</module>
+    <module>jackson-transformer-fixture</module>
     <module>jackson-transformer-acceptance</module>
   </modules>
 
@@ -53,7 +54,7 @@
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-    <project.build.outputTimestamp>2026-01-01T00:00:00Z</project.build.outputTimestamp>
+    <project.build.outputTimestamp>2026-12-05T20:42:02Z</project.build.outputTimestamp>
 
     <asm.version>9.11.1</asm.version>
     <picocli.version>4.7.7</picocli.version>
@@ -63,10 +64,6 @@
     <jackson2.version>2.23.0</jackson2.version>
     <jackson3.version>3.3.0</jackson3.version>
     <jackson-annotations.version>2.23</jackson-annotations.version>
-    <fabric8.version>8.0.0</fabric8.version>
-    <flink-kubernetes-operator-api.version>1.16.1</flink-kubernetes-operator-api.version>
-    <flink.version>2.3.0</flink.version>
-    <commons-lang3.version>3.22.0</commons-lang3.version>
     <maven.version>3.10.2</maven.version>
     <maven-plugin-tools.version>3.16.0</maven-plugin-tools.version>
     <javax.inject.version>1</javax.inject.version>
@@ -308,6 +305,7 @@
               <autoPublish>true</autoPublish>
               <excludeArtifacts>
                 <excludeArtifact>jackson-transformer-acceptance</excludeArtifact>
+                <excludeArtifact>jackson-transformer-fixture</excludeArtifact>
               </excludeArtifacts>
             </configuration>
           </plugin>

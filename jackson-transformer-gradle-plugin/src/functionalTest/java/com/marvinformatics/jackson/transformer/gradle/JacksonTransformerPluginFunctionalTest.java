@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
 import org.gradle.testkit.runner.TaskOutcome;
@@ -71,7 +73,7 @@ class JacksonTransformerPluginFunctionalTest {
         plugins { id("com.marvinformatics.jackson-transformer.settings") }
 
         rootProject.name = "multi"
-        include("j2", "j3", "plain", "skipped")
+        include("j2", "j3", "plain", "skipped", "legacy")
         """);
     write(
         "build.gradle.kts",
@@ -97,8 +99,62 @@ class JacksonTransformerPluginFunctionalTest {
     subproject("skipped", JACKSON_2);
     sources("skipped/", "com.fasterxml.jackson", "fieldNames().forEachRemaining(names::add)");
     write("skipped/gradle.properties", "jackson-transformer.skip=true\n");
+    subproject("legacy", JACKSON_2);
+    write("legacy/gradle.properties", "jackson-transformer.skip=true\n");
+    write(
+        "legacy/src/main/java/legacy/LegacyJson.java",
+        """
+        package legacy;
 
-    var result = build("build");
+        import com.fasterxml.jackson.databind.ObjectMapper;
+
+        public class LegacyJson {
+          public static String serializeToJson(Object objectToSerialize) throws Exception {
+            return new ObjectMapper().writeValueAsString(objectToSerialize);
+          }
+        }
+        """);
+    write(
+        "j2/build.gradle.kts",
+        "dependencies {\n"
+            + "    \"implementation\"(\"" + JACKSON_2 + "\")\n"
+            + "    \"testImplementation\"(project(\":legacy\"))\n"
+            + "}\n");
+    write(
+        "j2/src/test/java/sample/LegacyTest.java",
+        """
+        package sample;
+
+        import static org.junit.jupiter.api.Assertions.assertEquals;
+
+        import java.util.Map;
+        import legacy.LegacyJson;
+        import org.junit.jupiter.api.Test;
+
+        class LegacyTest {
+          @Test
+          void given_skippedLibraryOnJackson2_when_transformedModuleCallsIt_then_itStillWritesJson()
+              throws Exception {
+            assertEquals("{\\"a\\":1}", LegacyJson.serializeToJson(Map.of("a", 1)));
+          }
+        }
+        """);
+    write(
+        "j2/src/main/java/sample/Unsupported.java",
+        """
+        package sample;
+
+        import com.fasterxml.jackson.databind.ObjectMapper;
+        import com.fasterxml.jackson.databind.SerializationFeature;
+
+        public class Unsupported {
+          public ObjectMapper enableIndentOutput(ObjectMapper mapper) {
+            return mapper.enable(SerializationFeature.INDENT_OUTPUT);
+          }
+        }
+        """);
+
+    var result = build("build", "-Pjackson-transformer.excludes=sample/Unsupported*");
 
     assertThat(result.task(":j2:jacksonTest").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
     assertThat(result.task(":j3:jacksonTest").getOutcome()).isEqualTo(TaskOutcome.SUCCESS);
@@ -107,6 +163,7 @@ class JacksonTransformerPluginFunctionalTest {
     assertThat(project.resolve("j2/build/libs/j2-1.0-jackson3.jar")).isRegularFile();
     assertThat(project.resolve("j3/build/libs/j3-1.0-jackson2.jar")).isRegularFile();
     assertThat(jacksonTestOutput("j2/")).contains("mapper=tools.jackson.databind");
+    assertThat(result.getOutput()).contains("WARNING sample.Unsupported");
     assertThat(jacksonTestOutput("j3/")).contains("mapper=com.fasterxml.jackson.databind");
   }
 
@@ -114,11 +171,13 @@ class JacksonTransformerPluginFunctionalTest {
     write(name + "/build.gradle.kts", "dependencies { \"implementation\"(\"" + dependency + "\") }\n");
   }
 
-  private BuildResult build(String task) {
+  private BuildResult build(String... arguments) {
+    var gradleArguments = new ArrayList<>(List.of(arguments));
+    gradleArguments.add("--stacktrace");
     return GradleRunner.create()
         .withProjectDir(project.toFile())
         .withPluginClasspath()
-        .withArguments(task, "--stacktrace")
+        .withArguments(gradleArguments)
         .forwardOutput()
         .build();
   }
@@ -129,8 +188,11 @@ class JacksonTransformerPluginFunctionalTest {
 
   private String jacksonTestOutput(String dir) throws IOException {
     try (var files = Files.list(project.resolve(dir + "build/test-results/jacksonTest"))) {
-      var report = files.filter(f -> f.toString().endsWith(".xml")).findFirst().orElseThrow();
-      return Files.readString(report);
+      var output = new StringBuilder();
+      for (var report : files.filter(f -> f.toString().endsWith(".xml")).toList()) {
+        output.append(Files.readString(report));
+      }
+      return output.toString();
     }
   }
 

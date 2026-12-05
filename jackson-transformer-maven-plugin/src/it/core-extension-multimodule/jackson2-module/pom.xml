@@ -16,5 +16,11 @@
       <artifactId>jackson-databind</artifactId>
       <version>@jackson2.version@</version>
     </dependency>
+    <dependency>
+      <groupId>com.example.ext</groupId>
+      <artifactId>legacy-module</artifactId>
+      <version>1.0</version>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 </project>

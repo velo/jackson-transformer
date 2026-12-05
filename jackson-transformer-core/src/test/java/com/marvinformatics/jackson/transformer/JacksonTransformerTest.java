@@ -12,8 +12,17 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
 
 class JacksonTransformerTest {
+
+  private static final String UNSUPPORTED =
+      Fixtures.PACKAGE.replace('.', '/') + "/UnsupportedFixture";
+  private static final String ENABLE =
+      "tools.jackson.databind.ObjectMapper.enable(Ltools/jackson/databind/SerializationFeature;)Ltools/jackson/databind/ObjectMapper;";
 
   @TempDir Path temp;
 
@@ -27,31 +36,117 @@ class JacksonTransformerTest {
   }
 
   @Test
-  void given_jackson2Classes_when_transformedTo3_then_onlyUrlFixtureFailsTheLinkCheck() {
+  void given_jackson2Classes_when_transformedTo3_then_onlyUnreassignableMappersFailTheLinkCheck() {
     var underTest = transformer(List.of());
 
     var result = underTest.transform(input, output);
 
-    assertThat(result.classes()).isEqualTo(13);
+    assertThat(result.classes()).isEqualTo(21);
     assertThat(result.report().errors())
         .extracting(LinkProblem::className, LinkProblem::kind, LinkProblem::reference)
-        .containsExactly(
+        .containsExactlyInAnyOrder(
+            tuple(UNSUPPORTED, Kind.MISSING_METHOD, ENABLE),
+            tuple(UNSUPPORTED, Kind.MISSING_METHOD, ENABLE),
+            tuple(UNSUPPORTED, Kind.MISSING_METHOD, ENABLE),
             tuple(
-                Fixtures.PACKAGE.replace('.', '/') + "/UrlFixture",
+                UNSUPPORTED,
                 Kind.MISSING_METHOD,
-                "tools.jackson.databind.ObjectMapper.readTree(Ljava/net/URL;)Ltools/jackson/databind/JsonNode;"));
+                "tools.jackson.databind.ObjectMapper.disable(Ltools/jackson/databind/SerializationFeature;)Ltools/jackson/databind/ObjectMapper;"));
+    assertThat(result.notes())
+        .contains(
+            unreassignable("enableIndentOutput", "enable"),
+            unreassignable("enableThenDisable", "enable"),
+            unreassignable("enableThenDisable", "disable"),
+            unreassignable("assignAndEnable", "enable"))
+        .noneMatch(note -> note.contains("returned by a method"));
+  }
+
+  @Test
+  void given_classCompiledForJava7_when_transformed_then_callSitesAreLeftForTheLinkCheck()
+      throws Exception {
+    var urlFixture = input.resolve(Fixtures.PACKAGE.replace('.', '/') + "/UrlFixture.class");
+    var writer = new ClassWriter(0);
+    new ClassReader(Files.readAllBytes(urlFixture))
+        .accept(
+            new ClassVisitor(Opcodes.ASM9, writer) {
+              @Override
+              public void visit(
+                  int version,
+                  int access,
+                  String name,
+                  String signature,
+                  String superName,
+                  String[] interfaces) {
+                super.visit(Opcodes.V1_7, access, name, signature, superName, interfaces);
+              }
+            },
+            0);
+    Files.write(urlFixture, writer.toByteArray());
+
+    var result = transformer(List.of()).transform(input, output);
+
+    assertThat(result.report().errors())
+        .extracting(LinkProblem::className)
+        .contains(Fixtures.PACKAGE.replace('.', '/') + "/UrlFixture");
+    assertThat(result.notes())
+        .contains(
+            Fixtures.PACKAGE
+                + ".UrlFixture is compiled for Java 7; call sites are only rewritten in Java 8 or"
+                + " newer class files");
+  }
+
+  @Test
+  void given_interfaceDefaultMethods_when_runOnJackson3_then_helpersAreAddedToTheInterface()
+      throws Exception {
+    transformer(List.of()).transform(input, output);
+
+    assertThat(Fixtures.run(output, "DefaultMethodFixture"))
+        .isEqualTo(Fixtures.run(input, "DefaultMethodFixture"))
+        .isEqualTo("from-url|{\"camelName\":\"v\"}|{\"Labelled\":{\"label\":\"l\"}}");
+  }
+
+  @Test
+  void given_urlReadingCode_when_runOnJackson3_then_resultsMatchJackson2() throws Exception {
+    transformer(List.of()).transform(input, output);
+
+    assertThat(Fixtures.run(output, "UrlFixture"))
+        .isEqualTo(Fixtures.run(input, "UrlFixture"))
+        .isEqualTo("from-url,2,2,{name=from-url, count=2}");
+  }
+
+  @Test
+  void given_mapperMutators_when_runOnJackson3_then_rebuiltMappersAreStoredBack() throws Exception {
+    var result = transformer(List.of()).transform(input, output);
+
+    assertThat(result.notes())
+        .contains(
+            Fixtures.PACKAGE
+                + ".MutatorFixture.get reassigns the rebuilt mapper, so field finalMapper is no"
+                + " longer final");
+
+    assertThat(Fixtures.run(output, "MutatorFixture"))
+        .isEqualTo(Fixtures.run(input, "MutatorFixture"))
+        .isEqualTo(
+            """
+            {"camelName":"v"}|"custom:l"|{"camel_name":"v","missing":null}\
+            |{"Item":{"camelName":"v","missing":null}}|{}\
+            |{"Labelled":{"label":"l"}}|false""");
   }
 
   @Test
   void given_excludedClass_when_transformed_then_itsLinkErrorsAreWarnings() {
-    var underTest = transformer(List.of("**.UrlFixture"));
+    var underTest = transformer(List.of("**.UnsupportedFixture"));
 
     var result = underTest.transform(input, output);
 
     assertThat(result.report().hasErrors()).isFalse();
     assertThat(result.report().warnings())
         .extracting(LinkProblem::severity, LinkProblem::kind)
-        .containsExactly(tuple(Severity.WARNING, Kind.MISSING_METHOD));
+        .containsExactly(
+            tuple(Severity.WARNING, Kind.MISSING_METHOD),
+            tuple(Severity.WARNING, Kind.MISSING_METHOD),
+            tuple(Severity.WARNING, Kind.MISSING_METHOD),
+            tuple(Severity.WARNING, Kind.MISSING_METHOD));
   }
 
   @Test
@@ -96,7 +191,7 @@ class JacksonTransformerTest {
 
     var result = underTest.transform(input, output);
 
-    assertThat(result.notes()).isEmpty();
+    assertThat(result.notes()).noneMatch(note -> note.contains("new ObjectMapper()"));
     assertThat(Fixtures.run(output, "DefaultsFixture"))
         .isEqualTo("{\"zeta\":\"z\",\"alpha\":\"a\"}");
   }
@@ -125,7 +220,7 @@ class JacksonTransformerTest {
     JarSupport.zip(input, jar);
     var target = temp.resolve("out.jar");
 
-    var result = transformer(List.of("**.UrlFixture")).transform(jar, target);
+    var result = transformer(List.of("**.UnsupportedFixture")).transform(jar, target);
 
     assertThat(result.report().hasErrors()).isFalse();
     assertThat(Files.size(target)).isPositive();
@@ -136,13 +231,34 @@ class JacksonTransformerTest {
     transformer(List.of()).transform(input, output);
     var back = temp.resolve("back");
     var underTest =
-        JacksonTransformer.builder(Direction.TO_JACKSON_2).classpath(Fixtures.jackson2()).build();
+        JacksonTransformer.builder(Direction.TO_JACKSON_2)
+            .classpath(Fixtures.jackson2())
+            .excludes(List.of("**.MutatorFixture", "**.UnsupportedFixture", "**.MapperReader"))
+            .build();
 
     var result = underTest.transform(output, back);
 
     assertThat(result.report().errors()).isEmpty();
     assertThat(Fixtures.run(back, "TreeFixture"))
         .isEqualTo("a=true,b=false,a,b,x,y,null,{\"c\":\"1\",\"d\":\"z\"}");
+  }
+
+  @Test
+  void given_slashSeparatedGlob_when_matched_then_coversThePackagesAndNestedClasses() {
+    var underTest = JacksonTransformer.glob("com/example/**/LegacyChecker*");
+
+    assertThat(underTest.matcher("com.example.api.validation.LegacyChecker").matches()).isTrue();
+    assertThat(underTest.matcher("com.example.api.LegacyChecker$1").matches()).isTrue();
+    assertThat(underTest.matcher("com.example.api.Other").matches()).isFalse();
+  }
+
+  private static String unreassignable(String method, String mutator) {
+    return Fixtures.PACKAGE
+        + ".UnsupportedFixture."
+        + method
+        + " calls "
+        + mutator
+        + " on a mapper it cannot reassign; Jackson 3 mappers are immutable";
   }
 
   private static JacksonTransformer transformer(List<String> excludes) {
@@ -173,5 +289,22 @@ class JacksonTransformerTest {
     assertThat(transformed)
         .contains("jackson$toList", "fieldNames")
         .doesNotContain("tools/jackson");
+  }
+
+  @Test
+  void given_jackson3CollectionsInDefaultMethod_when_transformedTo2_then_interfaceHostsTheHelper()
+      throws Exception {
+    var input = Fixtures.jackson3Input(temp);
+    var fixture = Fixtures.JACKSON3_PACKAGE + ".DefaultMethodCollectionsFixture";
+    var output = temp.resolve("out2");
+    var underTest =
+        JacksonTransformer.builder(Direction.TO_JACKSON_2).classpath(Fixtures.jackson2()).build();
+
+    var result = underTest.transform(input, output);
+
+    assertThat(result.report().errors()).as(result.summary()).isEmpty();
+    assertThat(Fixtures.run(output, fixture))
+        .isEqualTo(Fixtures.run(input, fixture))
+        .isEqualTo("a,b,2");
   }
 }
