@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.marvinformatics.jackson.transformer.LinkProblem.Kind;
 import com.marvinformatics.jackson.transformer.LinkProblem.Severity;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -149,5 +150,28 @@ class JacksonTransformerTest {
         .classpath(Fixtures.jackson3())
         .excludes(excludes)
         .build();
+  }
+
+  @Test
+  void given_jackson3CollectionsUsedAsCollections_when_transformedTo2_then_iteratorsAreCollected()
+      throws Exception {
+    var input = Fixtures.jackson3Input(temp);
+    var fixture = Fixtures.JACKSON3_PACKAGE + ".CollectionsFixture";
+    var expected = Fixtures.run(input, fixture);
+    var output = temp.resolve("out2");
+    var underTest =
+        JacksonTransformer.builder(Direction.TO_JACKSON_2).classpath(Fixtures.jackson2()).build();
+
+    var result = underTest.transform(input, output);
+
+    assertThat(result.report().errors()).as(result.summary()).isEmpty();
+    assertThat(expected).isEqualTo("a,b,2,a,b,x,y,false,true");
+    assertThat(Fixtures.run(output, fixture)).isEqualTo(expected);
+    var transformed =
+        Files.readString(
+            output.resolve(fixture.replace('.', '/') + ".class"), StandardCharsets.ISO_8859_1);
+    assertThat(transformed)
+        .contains("jackson$toList", "fieldNames")
+        .doesNotContain("tools/jackson");
   }
 }

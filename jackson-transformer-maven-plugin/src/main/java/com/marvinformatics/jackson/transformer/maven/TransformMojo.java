@@ -11,7 +11,7 @@ import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.plugins.annotations.ResolutionScope;
 import org.apache.maven.project.MavenProjectHelper;
 
-/// Transforms the project's main jar and attaches the result under a classifier.
+/** Transforms the project's main jar and attaches the result under a classifier. */
 @Mojo(
     name = "transform",
     defaultPhase = LifecyclePhase.PACKAGE,
@@ -19,7 +19,7 @@ import org.apache.maven.project.MavenProjectHelper;
     threadSafe = true)
 public class TransformMojo extends AbstractJacksonMojo {
 
-  /// Classifier of the attached jar; defaults to `jackson3` or `jackson2`.
+  /** Classifier of the attached jar; defaults to `jackson3` or `jackson2`. */
   @Parameter(property = "jackson-transformer.classifier")
   String classifier;
 
@@ -29,6 +29,9 @@ public class TransformMojo extends AbstractJacksonMojo {
   public void execute() throws MojoExecutionException, MojoFailureException {
     if (skip) {
       getLog().info("Skipping Jackson transformation");
+      return;
+    }
+    if (noJackson()) {
       return;
     }
     var main = project.getArtifact().getFile();

@@ -1,6 +1,8 @@
 package com.marvinformatics.jackson.transformer.cli;
 
 import com.marvinformatics.jackson.transformer.Direction;
+import com.marvinformatics.jackson.transformer.DirectionDetector;
+import com.marvinformatics.jackson.transformer.DirectionDetector.DirectionDetectionException;
 import com.marvinformatics.jackson.transformer.JacksonTransformer;
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -36,7 +38,9 @@ public final class Main implements Callable<Integer> {
   @Parameters(index = "1", description = "Output jar or class directory.")
   Path output;
 
-  @Option(names = "--to", required = true, description = "Target Jackson major version: 3 or 2.")
+  @Option(
+      names = "--to",
+      description = "Target Jackson major version, 3 or 2; detected from the input when omitted.")
   String to;
 
   @Option(
@@ -67,8 +71,17 @@ public final class Main implements Callable<Integer> {
 
   @Override
   public Integer call() throws IOException {
-    var direction = Direction.of(to);
     var out = spec.commandLine().getOut();
+    Direction direction;
+    try {
+      direction = to == null ? DirectionDetector.fromClasses(input) : Direction.of(to);
+    } catch (DirectionDetectionException e) {
+      spec.commandLine().getErr().println(e.getMessage());
+      return 2;
+    }
+    if (to == null) {
+      out.println("Detected target: " + direction.defaultClassifier());
+    }
     var linkClasspath = classpath.isEmpty() ? bundled(direction) : classpath;
     var result =
         JacksonTransformer.builder(direction)

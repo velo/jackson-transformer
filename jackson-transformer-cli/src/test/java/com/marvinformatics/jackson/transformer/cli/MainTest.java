@@ -68,6 +68,44 @@ class MainTest {
     assertThat(out).exists();
   }
 
+  @Test
+  void given_jackson2Jar_when_noTargetGiven_then_detectsJackson3() throws Exception {
+    var out = temp.resolve("names-jackson3.jar");
+
+    var exitCode = Main.run(new PrintWriter(console), jar("Names").toString(), out.toString());
+
+    assertThat(exitCode).as(console.toString()).isZero();
+    assertThat(console.toString()).contains("Detected target: jackson3", "Link check passed");
+  }
+
+  @Test
+  void given_jackson3Jar_when_noTargetGiven_then_detectsJackson2() throws Exception {
+    var jackson3 = temp.resolve("names-jackson3.jar");
+    Main.run(
+        new PrintWriter(new StringWriter()),
+        jar("Names").toString(),
+        jackson3.toString(),
+        "--to",
+        "3");
+    var out = temp.resolve("names-jackson2.jar");
+
+    var exitCode = Main.run(new PrintWriter(console), jackson3.toString(), out.toString());
+
+    assertThat(exitCode).as(console.toString()).isZero();
+    assertThat(console.toString()).contains("Detected target: jackson2", "Link check passed");
+  }
+
+  @Test
+  void given_jarWithoutJackson_when_noTargetGiven_then_asksForExplicitTarget() throws Exception {
+    var out = temp.resolve("plain-out.jar");
+
+    var exitCode = Main.run(new PrintWriter(console), jar("Plain").toString(), out.toString());
+
+    assertThat(exitCode).isEqualTo(2);
+    assertThat(console.toString()).contains("neither Jackson 2 nor Jackson 3", "--to 3");
+    assertThat(out).doesNotExist();
+  }
+
   private Path jar(String simpleName) throws IOException, URISyntaxException {
     var classes = Path.of(Names.class.getProtectionDomain().getCodeSource().getLocation().toURI());
     var entry = Names.class.getPackageName().replace('.', '/') + "/" + simpleName + ".class";

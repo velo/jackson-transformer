@@ -2,8 +2,15 @@
 
 Turns classes and jars compiled against **Jackson 2** into **Jackson 3** ones (and, experimentally,
 back), the way Eclipse Transformer produces a `jakarta` jar from a `javax` one. It ships as a
-library, a CLI, a Maven plugin and a Gradle plugin, and it can run your existing unit tests
-against the transformed classes to prove the result works.
+library, a CLI, a Maven extension and plugin, Gradle settings and project plugins, and Ant tasks.
+It can also run your existing unit tests against the transformed classes to prove the result
+works.
+
+**Documentation: <https://velo.github.io/jackson-transformer/>**
+
+There is nothing to configure: a project on Jackson 2 gets a `jackson3` jar, a project on
+Jackson 3 gets a `jackson2` jar, built against the other major's default version. A project (or
+jar) that uses both majors, or neither, fails with a message asking for the target.
 
 ## Why a rename is not enough
 
@@ -38,99 +45,93 @@ The mapping rules live in one data file,
 [`jackson-2-3.mappings`](jackson-transformer-core/src/main/resources/com/marvinformatics/jackson/transformer/jackson-2-3.mappings),
 derived from OpenRewrite's `UpgradeJackson_2_3` recipe. The 3 → 2 direction inverts it.
 
-## Maven
+## Maven extension
+
+```xml
+<!-- .mvn/extensions.xml -->
+<extensions>
+  <extension>
+    <groupId>com.marvinformatics.jackson</groupId>
+    <artifactId>jackson-transformer-maven-plugin</artifactId>
+    <version>VERSION</version>
+  </extension>
+</extensions>
+```
+
+No pom changes are needed. Every `jar` module gets `transform` bound to `package`, which attaches
+the `jackson3` or `jackson2` jar for `install`/`deploy`, and `test` bound to `verify`. A module
+without Jackson is skipped. To opt a module out, set `jackson-transformer.skip=true`; to skip
+only the tests, set `jackson-transformer.test.skip=true`. The plugin declared with
+`<extensions>true</extensions>` does the same for one project.
+
+## Maven plugin
 
 ```xml
 <plugin>
   <groupId>com.marvinformatics.jackson</groupId>
   <artifactId>jackson-transformer-maven-plugin</artifactId>
-  <version>${jackson-transformer.version}</version>
+  <version>VERSION</version>
   <executions>
     <execution>
       <goals>
-        <goal>transform</goal> <!-- attaches target/<name>-jackson3.jar -->
-        <goal>test</goal>      <!-- runs src/test against Jackson 3 -->
+        <goal>transform</goal>
+        <goal>test</goal>
       </goals>
     </execution>
   </executions>
 </plugin>
 ```
 
-| Parameter | Default | |
-|---|---|---|
-| `to` | `3` | target major, `3` or `2` |
-| `classifier` | `jackson3` / `jackson2` | classifier of the attached jar |
-| `jacksonVersion` | the version the plugin was built with | target Jackson version |
-| `excludes` | | class globs (`**` spans packages) whose link errors only warn |
-| `jackson2Defaults` | `false` | rewrite `new ObjectMapper()` to keep Jackson 2 defaults |
-| `failOnLinkError` | `true` | |
-| `includes` (`test`) | JUnit's standard pattern | test class name regexes |
-| `argLine` (`test`) | | JVM arguments of the forked test JVM |
-
-The `test` goal transforms `target/classes` and `target/test-classes`, swaps every Jackson 2
-dependency of the test classpath for its Jackson 3 counterpart (`jackson-datatype-jsr310` and
-`-jdk8` are built into Jackson 3 and dropped), and runs the tests on the JUnit Platform in a
-forked JVM. It needs JUnit Platform tests (JUnit 5 or 6).
+`to`, `classifier`, `jacksonVersion`, `excludes`, `jackson2Defaults` and `failOnLinkError` are
+overrides; see the [goal reference](https://velo.github.io/jackson-transformer/latest/reference/maven-goals/).
 
 ## Gradle
 
 ```kotlin
-plugins {
-    java
-    id("com.marvinformatics.jackson-transformer") version "<version>"
-}
+// settings.gradle.kts: every project that has Jackson on its main classpath
+plugins { id("com.marvinformatics.jackson-transformer.settings") version "VERSION" }
 
-jacksonTransformer {
-    to = "3"
-    excludes.add("**.LegacyLoader")
-}
+// or build.gradle.kts: one project
+plugins { java; id("com.marvinformatics.jackson-transformer") version "VERSION" }
 ```
 
-`jacksonTransformJar` (part of `assemble`) writes `build/libs/<name>-<version>-jackson3.jar` and
-adds it to every `maven-publish` publication. `jacksonTest` (part of `check`) is a `Test` task
-over the transformed test classes and a Jackson 3 test runtime classpath.
+`jacksonTransformJar` (part of `assemble`) builds the classifier jar and adds it to every
+`maven-publish` publication. `jacksonTest` (part of `check`) runs the tests against it. The
+`jacksonTransformer { }` extension holds the overrides.
+
+## Ant and Ivy
+
+```xml
+<project xmlns:jt="antlib:com.marvinformatics.jackson.transformer.ant">
+  <jt:transform input="build/app.jar" output="build/app-jackson3.jar"
+                classpathref="compile.path" targetclasspathref="jackson3.path"/>
+  <jt:test classes="build/classes" testclasses="build/test-classes"
+           classpathref="test.path" targetclasspathref="jackson3.path"/>
+</project>
+```
+
+With Ivy, `ivy:cachepath` provides the paths and an `m:classifier="jackson3"` publication carries
+the jar; no Ivy plugin is needed. See [Ant and Ivy](https://velo.github.io/jackson-transformer/latest/ant-ivy/).
 
 ## CLI
 
 ```shell
-java -jar jackson-transformer-cli.jar app.jar app-jackson3.jar --to 3
+java -jar jackson-transformer-cli.jar app.jar app-jackson3.jar
 java -jar jackson-transformer-cli.jar classes/ classes-jackson3/ --to 3 \
     --classpath jackson-databind-3.jar:jackson-core-3.jar:jackson-dataformat-yaml-3.jar \
     --exclude '**.CrdCompatibilityChecker' --jackson2-defaults
 ```
 
-Without `--classpath` the link check uses Jackson core and databind bundled in the CLI; pass the
-target dataformats and modules your code uses. The exit code is `1` when the link check fails.
-
-## Link check output
-
-Running the CLI on `flink-kubernetes-operator-api` 1.16.1, with Jackson 3 core, databind,
-annotations and dataformat-yaml on `--classpath`:
-
-```text
-Transformed 115 class(es), 0 resource(s), 10 member rewrite(s)
-NOTE org.apache.flink.kubernetes.operator.api.utils.SpecUtils.<clinit> creates new ObjectMapper(); Jackson 3 defaults differ (see --jackson2-defaults)
-Link check: 1 error(s), 0 warning(s)
-  ERROR org.apache.flink.kubernetes.operator.api.validation.CrdCompatibilityChecker in getSchema(Ljava/lang/String;)Ltools/jackson/databind/JsonNode;: method not found: tools.jackson.databind.ObjectMapper.readTree(Ljava/net/URL;)Ltools/jackson/databind/JsonNode;
-```
-
-`ObjectMapper.readTree(URL)` has no Jackson 3 equivalent. Exclude the class if it is never used at
-runtime, as the acceptance test does; the transformed jar then deserialises `FlinkDeployment`
-through fabric8 8 (Jackson 3) with its `flinkConfiguration` intact, where the original jar reads
-it back empty.
+Without `--to` the target is detected from the classes the input references. Without
+`--classpath` the link check uses Jackson core and databind bundled in the CLI; pass the target
+dataformats and modules your code uses. The exit code is `1` when the link check fails and `2`
+when the direction cannot be detected.
 
 ## Limitations
 
-- Only what the mapping table and the generic fallbacks cover is rewritten; everything else is
-  reported by the link check rather than guessed. The `ObjectMapper` mutators that Jackson 3
-  replaced with builders (`configure`, `registerModule`, `setSerializationInclusion`, …) are
-  reported, not rewritten.
-- Jackson 3 exceptions are unchecked. Code that caught `IOException` to handle a Jackson failure
-  still links but no longer catches it.
-- Dependencies of your project that are themselves compiled against Jackson 2 are not transformed
-  by the plugins; transform them with the CLI first.
-- The 3 → 2 direction is experimental: it inverts the same table and is only covered by a
-  round-trip test.
+Anything the transformer cannot rewrite is reported by the link check instead of being guessed.
+See [Limitations](https://velo.github.io/jackson-transformer/latest/limitations/) and the
+[Flink case study](https://velo.github.io/jackson-transformer/latest/flink-case-study/).
 
 ## Building
 

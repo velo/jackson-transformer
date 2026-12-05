@@ -124,6 +124,9 @@ public final class JacksonTransformer {
         }
         var c = classes.get(nextClass++);
         rewriter.rewriteCallSites(c.node());
+        if (c.prefix().isEmpty()) {
+          index.putOverlay(ClassIndex.ClassInfo.of(c.node()));
+        }
         problems.addAll(checker.check(c.node()));
         var writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         c.node().accept(writer);

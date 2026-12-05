@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project name="sample" default="build" xmlns:ivy="antlib:org.apache.ivy.ant" xmlns:jt="antlib:com.marvinformatics.jackson.transformer.ant">
+  <property name="build" location="build"/>
+
+  <target name="resolve">
+    <ivy:configure file="${basedir}/ivysettings.xml"/>
+    <ivy:resolve file="${basedir}/ivy.xml"/>
+    <ivy:cachepath pathid="compile.path" conf="compile"/>
+    <ivy:cachepath pathid="test.path" conf="test"/>
+    <ivy:cachepath pathid="jackson3.path" conf="jackson3"/>
+  </target>
+
+  <target name="compile" depends="resolve">
+    <mkdir dir="${build}/classes"/>
+    <mkdir dir="${build}/test-classes"/>
+    <javac srcdir="src/main/java" destdir="${build}/classes" classpathref="compile.path" includeantruntime="false" release="17"/>
+    <javac srcdir="src/test/java" destdir="${build}/test-classes" includeantruntime="false" release="17">
+      <classpath>
+        <path refid="test.path"/>
+        <pathelement location="${build}/classes"/>
+      </classpath>
+    </javac>
+    <jar destfile="${build}/sample-1.0.jar" basedir="${build}/classes"/>
+  </target>
+
+  <target name="build" depends="compile">
+    <jt:transform input="${build}/sample-1.0.jar" output="${build}/sample-1.0-jackson3.jar" classpathref="compile.path" targetclasspathref="jackson3.path"/>
+    <jt:test classes="${build}/classes" testclasses="${build}/test-classes" classpathref="test.path" targetclasspathref="jackson3.path"/>
+    <ivy:publish resolver="published" pubrevision="1.0" overwrite="true" artifactspattern="${build}/[artifact]-[revision](-[classifier]).[ext]"/>
+  </target>
+</project>

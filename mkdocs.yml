@@ -1,0 +1,73 @@
+site_name: Jackson Transformer
+site_url: https://velo.github.io/jackson-transformer/
+site_description: Turns Jackson 2 bytecode into Jackson 3 bytecode, and back.
+repo_url: https://github.com/velo/jackson-transformer
+repo_name: velo/jackson-transformer
+edit_uri: edit/main/docs/
+copyright: Apache License 2.0
+
+theme:
+  name: material
+  features:
+    - content.code.copy
+    - navigation.sections
+    - navigation.top
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Light mode
+
+extra:
+  version:
+    provider: mike
+    default: latest
+
+hooks:
+  - docs/hooks/maven_reference.py
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - pymdownx.highlight
+  - pymdownx.superfences
+  - pymdownx.tabbed:
+      alternate_style: true
+  - tables
+  - toc:
+      permalink: true
+
+exclude_docs: |
+  hooks/
+  requirements.txt
+
+not_in_nav: |
+  api/
+
+validation:
+  links:
+    not_found: warn
+    absolute_links: info
+    unrecognized_links: info
+
+nav:
+  - Home: index.md
+  - Getting started: getting-started.md
+  - Build tools:
+      - Maven extension: maven-extension.md
+      - Maven plugin: maven-plugin.md
+      - Gradle: gradle.md
+      - Ant and Ivy: ant-ivy.md
+      - CLI: cli.md
+  - How it works: how-it-works.md
+  - Limitations: limitations.md
+  - "Case study: Flink operator": flink-case-study.md
+  - Reference:
+      - Maven goals: reference/maven-goals.md
+      - API (javadoc): reference/api.md

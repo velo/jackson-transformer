@@ -16,7 +16,7 @@ import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.plugins.annotations.ResolutionScope;
 
-/// Runs the project's own unit tests against its transformed classes and the target Jackson.
+/** Runs the project's own unit tests against its transformed classes and the target Jackson. */
 @Mojo(
     name = "test",
     defaultPhase = LifecyclePhase.INTEGRATION_TEST,
@@ -29,19 +29,26 @@ public class TestMojo extends AbstractJacksonMojo {
   private static final String RUNNER_MAIN =
       "com.marvinformatics.jackson.transformer.junit.TransformedTestRunner";
 
+  /** Skip tests, like Surefire. */
   @Parameter(property = "skipTests", defaultValue = "false")
   boolean skipTests;
 
+  /** Skip only the tests against transformed classes. */
+  @Parameter(property = "jackson-transformer.test.skip", defaultValue = "false")
+  boolean skipTransformedTests;
+
+  /** Skip compiling and running tests, like Surefire. */
   @Parameter(property = "maven.test.skip", defaultValue = "false")
   boolean skipTestCompilation;
 
-  /// Class name regular expressions of the tests to run; defaults to JUnit's standard pattern.
+  /** Class name regular expressions of the tests to run; defaults to JUnit's standard pattern. */
   @Parameter List<String> includes = new ArrayList<>();
 
-  /// Extra JVM arguments for the forked test JVM.
+  /** Extra JVM arguments for the forked test JVM. */
   @Parameter(property = "jackson-transformer.argLine")
   String argLine;
 
+  /** Report test failures without failing the build. */
   @Parameter(property = "jackson-transformer.testFailureIgnore", defaultValue = "false")
   boolean testFailureIgnore;
 
@@ -50,8 +57,11 @@ public class TestMojo extends AbstractJacksonMojo {
 
   @Override
   public void execute() throws MojoExecutionException, MojoFailureException {
-    if (skip || skipTests || skipTestCompilation) {
+    if (skip || skipTests || skipTestCompilation || skipTransformedTests) {
       getLog().info("Skipping tests against transformed classes");
+      return;
+    }
+    if (noJackson()) {
       return;
     }
     var build = project.getBuild();

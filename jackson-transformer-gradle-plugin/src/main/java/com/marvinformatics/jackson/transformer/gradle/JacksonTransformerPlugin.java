@@ -1,18 +1,27 @@
 package com.marvinformatics.jackson.transformer.gradle;
 
 import com.marvinformatics.jackson.transformer.Direction;
+import com.marvinformatics.jackson.transformer.DirectionDetector;
+import com.marvinformatics.jackson.transformer.DirectionDetector.Coordinate;
 import com.marvinformatics.jackson.transformer.JacksonArtifacts;
 import com.marvinformatics.jackson.transformer.JacksonArtifacts.Swap;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Properties;
+import java.util.Set;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.artifacts.component.ModuleComponentSelector;
+import org.gradle.api.artifacts.result.ResolvedComponentResult;
+import org.gradle.api.artifacts.result.ResolvedDependencyResult;
 import org.gradle.api.plugins.JavaPlugin;
 import org.gradle.api.plugins.JavaPluginExtension;
+import org.gradle.api.provider.Provider;
 import org.gradle.api.publish.PublishingExtension;
 import org.gradle.api.publish.maven.MavenPublication;
 import org.gradle.api.tasks.SourceSet;
@@ -21,7 +30,8 @@ import org.gradle.api.tasks.testing.Test;
 import org.gradle.language.base.plugins.LifecycleBasePlugin;
 
 /// Adds `jacksonTransformJar`, which builds the classifier jar, and `jacksonTest`, which runs the
-/// project's own tests against transformed classes and the target Jackson.
+/// project's own tests against transformed classes and the target Jackson; the target is the other
+/// major of the Jackson the project uses unless `jacksonTransformer.to` says otherwise.
 public class JacksonTransformerPlugin implements Plugin<Project> {
 
   static final String GROUP = "jackson transformer";
@@ -30,7 +40,6 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
   public void apply(Project project) {
     var extension =
         project.getExtensions().create("jacksonTransformer", JacksonTransformerExtension.class);
-    extension.getTo().convention("3");
     extension.getExcludes().convention(List.of());
     extension.getJackson2Defaults().convention(false);
     extension.getFailOnLinkError().convention(true);
@@ -45,6 +54,14 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
     var sourceSets = project.getExtensions().getByType(JavaPluginExtension.class).getSourceSets();
     var main = sourceSets.getByName(SourceSet.MAIN_SOURCE_SET_NAME);
     var test = sourceSets.getByName(SourceSet.TEST_SOURCE_SET_NAME);
+    var configurations = project.getConfigurations();
+    extension
+        .getTo()
+        .convention(
+            root(configurations.getByName(main.getCompileClasspathConfigurationName()))
+                .zip(
+                    root(configurations.getByName(main.getRuntimeClasspathConfigurationName())),
+                    JacksonTransformerPlugin::detect));
     var runtime =
         swapped(project, extension, "jacksonTransformerRuntimeClasspath", main.getRuntimeClasspathConfigurationName());
     var testRuntime =
@@ -178,6 +195,39 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
               }
             });
     return configuration;
+  }
+
+  private static Provider<ResolvedComponentResult> root(Configuration configuration) {
+    return configuration.getIncoming().getResolutionResult().getRootComponent();
+  }
+
+  /// `3` when the classpaths use Jackson 2, `2` when they use Jackson 3.
+  static String detect(ResolvedComponentResult compile, ResolvedComponentResult runtime) {
+    return DirectionDetector.fromDependencies(coordinates(compile, runtime)) == Direction.TO_JACKSON_3
+        ? "3"
+        : "2";
+  }
+
+  static Set<Coordinate> coordinates(ResolvedComponentResult... roots) {
+    var modules = new LinkedHashSet<Coordinate>();
+    var seen = new HashSet<ResolvedComponentResult>();
+    var queue = new ArrayDeque<>(List.of(roots));
+    while (!queue.isEmpty()) {
+      var component = queue.poll();
+      if (!seen.add(component)) {
+        continue;
+      }
+      var module = component.getModuleVersion();
+      if (module != null) {
+        modules.add(new Coordinate(module.getGroup(), module.getName(), module.getVersion()));
+      }
+      for (var dependency : component.getDependencies()) {
+        if (dependency instanceof ResolvedDependencyResult resolved) {
+          queue.add(resolved.getSelected());
+        }
+      }
+    }
+    return modules;
   }
 
   static String defaultVersion(String to) {

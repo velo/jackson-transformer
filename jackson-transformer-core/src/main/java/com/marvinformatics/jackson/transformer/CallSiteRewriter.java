@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
@@ -28,6 +29,10 @@ final class CallSiteRewriter {
   private static final String JSON_MAPPER = "tools/jackson/databind/json/JsonMapper";
   private static final String JSON_MAPPER_BUILDER =
       "tools/jackson/databind/json/JsonMapper$Builder";
+
+  private static final String ITERATOR = "java/util/Iterator";
+  private static final Set<String> COLLECTIONS =
+      Set.of("java/util/Collection", "java/util/Set", "java/util/List", "java/lang/Iterable");
 
   private final ClassIndex index;
   private final MappingRules rules;
@@ -83,7 +88,7 @@ final class CallSiteRewriter {
   }
 
   void rewriteCallSites(ClassNode node) {
-    for (var method : node.methods) {
+    for (var method : List.copyOf(node.methods)) {
       if (method.instructions == null) {
         continue;
       }
@@ -116,6 +121,7 @@ final class CallSiteRewriter {
       var r = rule.get();
       var then = nextReal(call);
       if (r.removesThen() && !isThen(r, then)) {
+        collectIterator(node, method, call, r);
         return;
       }
       call.name = r.newName();
@@ -153,6 +159,106 @@ final class CallSiteRewriter {
             true,
             popsResult)
         .ifPresent(candidate -> adaptReturn(method, call, candidate.descriptor(), next));
+  }
+
+  /// Jackson 3 returns a collection where Jackson 2 returns an iterator; a call used as a
+  // collection
+  /// gets the iterator copied into an unmodifiable one by a helper added to the calling class.
+  private void collectIterator(
+      ClassNode node, MethodNode method, MethodInsnNode call, MethodRule rule) {
+    var collection = Type.getReturnType(call.desc);
+    if (rule.newDescriptor() == null
+        || !ITERATOR.equals(Type.getReturnType(rule.newDescriptor()).getInternalName())
+        || !COLLECTIONS.contains(collection.getInternalName())) {
+      return;
+    }
+    var helper = collector(node, collection);
+    call.name = rule.newName();
+    call.desc = rule.newDescriptor();
+    method.instructions.insert(
+        call,
+        new MethodInsnNode(
+            Opcodes.INVOKESTATIC,
+            node.name,
+            helper.name,
+            helper.desc,
+            (node.access & Opcodes.ACC_INTERFACE) != 0));
+    rewrites++;
+  }
+
+  private static MethodNode collector(ClassNode node, Type collection) {
+    var isSet = "java/util/Set".equals(collection.getInternalName());
+    var name = isSet ? "jackson$toSet" : "jackson$toList";
+    var descriptor = "(L" + ITERATOR + ";)" + collection.getDescriptor();
+    for (var existing : node.methods) {
+      if (existing.name.equals(name) && existing.desc.equals(descriptor)) {
+        return existing;
+      }
+    }
+    var helper =
+        new MethodNode(
+            Opcodes.ACC_PRIVATE | Opcodes.ACC_STATIC | Opcodes.ACC_SYNTHETIC,
+            name,
+            descriptor,
+            null,
+            null);
+    if (isSet) {
+      helper.visitTypeInsn(Opcodes.NEW, "java/util/LinkedHashSet");
+      helper.visitInsn(Opcodes.DUP);
+    }
+    helper.visitVarInsn(Opcodes.ALOAD, 0);
+    helper.visitInsn(Opcodes.ICONST_0);
+    helper.visitMethodInsn(
+        Opcodes.INVOKESTATIC,
+        "java/util/Spliterators",
+        "spliteratorUnknownSize",
+        "(L" + ITERATOR + ";I)Ljava/util/Spliterator;",
+        false);
+    helper.visitInsn(Opcodes.ICONST_0);
+    helper.visitMethodInsn(
+        Opcodes.INVOKESTATIC,
+        "java/util/stream/StreamSupport",
+        "stream",
+        "(Ljava/util/Spliterator;Z)Ljava/util/stream/Stream;",
+        false);
+    helper.visitMethodInsn(
+        Opcodes.INVOKESTATIC,
+        "java/util/stream/Collectors",
+        "toList",
+        "()Ljava/util/stream/Collector;",
+        false);
+    helper.visitMethodInsn(
+        Opcodes.INVOKEINTERFACE,
+        "java/util/stream/Stream",
+        "collect",
+        "(Ljava/util/stream/Collector;)Ljava/lang/Object;",
+        true);
+    if (isSet) {
+      helper.visitTypeInsn(Opcodes.CHECKCAST, "java/util/Collection");
+      helper.visitMethodInsn(
+          Opcodes.INVOKESPECIAL,
+          "java/util/LinkedHashSet",
+          "<init>",
+          "(Ljava/util/Collection;)V",
+          false);
+      helper.visitMethodInsn(
+          Opcodes.INVOKESTATIC,
+          "java/util/Collections",
+          "unmodifiableSet",
+          "(Ljava/util/Set;)Ljava/util/Set;",
+          false);
+    } else {
+      helper.visitTypeInsn(Opcodes.CHECKCAST, "java/util/List");
+      helper.visitMethodInsn(
+          Opcodes.INVOKESTATIC,
+          "java/util/Collections",
+          "unmodifiableList",
+          "(Ljava/util/List;)Ljava/util/List;",
+          false);
+    }
+    helper.visitInsn(Opcodes.ARETURN);
+    node.methods.add(helper);
+    return helper;
   }
 
   private void adaptReturn(

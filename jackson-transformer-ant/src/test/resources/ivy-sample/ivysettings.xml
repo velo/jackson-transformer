@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ivysettings>
+  <settings defaultResolver="maven"/>
+  <caches defaultCacheDir="${ivy.cache}"/>
+  <resolvers>
+    <ibiblio name="maven" m2compatible="true" root="${maven.repo.url}"/>
+    <filesystem name="published" m2compatible="true">
+      <ivy pattern="${published.repo}/[organisation]/[module]/[revision]/ivy-[revision].xml"/>
+      <artifact pattern="${published.repo}/[organisation]/[module]/[revision]/[artifact]-[revision](-[classifier]).[ext]"/>
+    </filesystem>
+  </resolvers>
+</ivysettings>

@@ -8,3 +8,7 @@ build/
 .settings/
 .vscode/
 *.pem
+dependency-reduced-pom.xml
+site/
+docs/api/
+__pycache__/

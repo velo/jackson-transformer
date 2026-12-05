@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" child.project.url.inherit.append.path="false" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
   <groupId>com.marvinformatics.jackson</groupId>
@@ -9,7 +9,7 @@
 
   <name>Jackson Transformer</name>
   <description>Bytecode transformer that turns classes and jars compiled against Jackson 2 into Jackson 3 ones, and back.</description>
-  <url>https://github.com/velo/jackson-transformer</url>
+  <url>https://velo.github.io/jackson-transformer/</url>
   <inceptionYear>2026</inceptionYear>
 
   <licenses>
@@ -33,6 +33,7 @@
     <module>jackson-transformer-cli</module>
     <module>jackson-transformer-junit-runner</module>
     <module>jackson-transformer-maven-plugin</module>
+    <module>jackson-transformer-ant</module>
     <module>jackson-transformer-acceptance</module>
   </modules>
 
@@ -68,6 +69,10 @@
     <commons-lang3.version>3.22.0</commons-lang3.version>
     <maven.version>3.9.16</maven.version>
     <maven-plugin-tools.version>3.16.0</maven-plugin-tools.version>
+    <javax.inject.version>1</javax.inject.version>
+    <sisu-maven-plugin.version>1.1.2</sisu-maven-plugin.version>
+    <ant.version>1.10.18</ant.version>
+    <ivy.version>2.6.0</ivy.version>
     <google-java-format.version>1.35.0</google-java-format.version>
 
     <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>

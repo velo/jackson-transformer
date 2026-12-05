@@ -10,11 +10,20 @@ Guidance for coding agents working on this repository.
 - `jackson-transformer-cli`: shaded executable jar (picocli); bundles Jackson 2 and 3 core,
   databind and annotations as the default link-check classpath.
 - `jackson-transformer-junit-runner`: tiny JUnit Platform launcher main the Maven `test` goal forks.
-- `jackson-transformer-maven-plugin`: `transform` and `test` goals; invoker ITs in `src/it`.
+- `jackson-transformer-maven-plugin`: `transform` and `test` goals, plus
+  `JacksonTransformerLifecycleParticipant`, which binds them when the plugin is loaded as a core or
+  build extension; invoker ITs in `src/it`.
+- `jackson-transformer-ant`: `antlib:com.marvinformatics.jackson.transformer.ant` (`transform`,
+  `test`); its test runs an offline Ivy build (`src/test/resources/ivy-sample`) against the local
+  Maven repository.
 - `jackson-transformer-acceptance`: real-world acceptance tests (Flink operator API on fabric8 8);
   never installed or published.
 - `jackson-transformer-gradle-plugin`: separate Gradle build (Kotlin DSL) that consumes the core
-  from `mavenLocal`; TestKit tests in `src/functionalTest`.
+  from `mavenLocal`; project plugin `com.marvinformatics.jackson-transformer` and settings plugin
+  `com.marvinformatics.jackson-transformer.settings`; TestKit tests in `src/functionalTest`.
+- `docs/` + `mkdocs.yml`: MkDocs Material site, versioned with `mike`. `docs/hooks/maven_reference.py`
+  renders the goal reference from the built `plugin.xml`; CI copies javadoc into `docs/api/`
+  (ignored by git).
 
 ## Commands
 
@@ -28,12 +37,22 @@ Never `cd`; use absolute paths, `mvnw -f`, `gradlew -p`.
 ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin build
 ```
 
+Docs, without npm or a local Python (after `./mvnw install -DskipTests`):
+
+```shell
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work python:3.13-slim \
+  sh -c 'pip install -q --user -r docs/requirements.txt && python -m mkdocs build --strict --site-dir target/site'
+```
+
 The Gradle build needs `./mvnw install` first; it reads its version and the default Jackson
 versions from the root `pom.xml`. CI builds Maven, then Gradle.
 
 ## Conventions
 
-- Java 17 bytecode (`maven.compiler.release` 17), built on JDK 21+. No pattern-matching `switch`.
+- Java 17 bytecode (`maven.compiler.release` 17), built on JDK 21+ (CI uses 25, so javadoc renders
+  `///` comments). No pattern-matching `switch`.
+- Mojo parameters and goals keep `/** */` javadoc: the plugin descriptor, and so the generated goal
+  reference, only reads that form.
 - Every dependency and plugin version is a property in the root `pom.xml`.
 - Tests: JUnit 5/6 + AssertJ, `given_when_then` names, `underTest` for the subject; no
   `containsAnyOf`/`satisfiesAnyOf`; let exceptions surface.
@@ -43,6 +62,11 @@ versions from the root `pom.xml`. CI builds Maven, then Gradle.
   rule against the real Jackson 2 and 3 jars; extend the test classpath when adding a dataformat.
 - A behaviour the transformer cannot express must surface through the link check, never be
   silently skipped.
+- Convention over configuration: the direction comes from `DirectionDetector`, by the major
+  version of the resolved `jackson-core`/`jackson-databind` (plugins, Ant) or the input's class
+  references (CLI, Ant fallback); every setting is an override. Both majors fail with a message
+  naming the explicit setting; neither fails too, except in the Maven extension and the Gradle
+  settings plugin, which skip the module. Each integration keeps a test per direction.
 - Commits: `git commit -s -S -m "<single line>"`, no co-author or tool attribution.
 
 ## Releasing
@@ -51,3 +75,7 @@ Publishing a GitHub release `vX.Y.Z` sets the Maven version, deploys to Maven Ce
 profile: sources, javadoc, GPG, `central-publishing-maven-plugin`) and publishes the Gradle plugin.
 Pushes to `main` deploy snapshots. Secrets: `GPG_PRIVATE_KEY`, `MAVEN_SETTINGS_SERVER_CENTRAL`,
 `GRADLE_PUBLISH_KEY`, `GRADLE_PUBLISH_SECRET`.
+
+The `docs` job builds the site with `--strict` on every run. It publishes to the `gh-pages`
+branch with `mike`: `dev` on a push to `main`, and `<version>` plus the `latest` alias (the
+default) on a release.

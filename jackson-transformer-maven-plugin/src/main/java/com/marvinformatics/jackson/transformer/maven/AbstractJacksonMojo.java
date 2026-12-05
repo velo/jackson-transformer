@@ -1,6 +1,9 @@
 package com.marvinformatics.jackson.transformer.maven;
 
 import com.marvinformatics.jackson.transformer.Direction;
+import com.marvinformatics.jackson.transformer.DirectionDetector;
+import com.marvinformatics.jackson.transformer.DirectionDetector.Coordinate;
+import com.marvinformatics.jackson.transformer.DirectionDetector.DirectionDetectionException;
 import com.marvinformatics.jackson.transformer.JacksonArtifacts;
 import com.marvinformatics.jackson.transformer.JacksonTransformer;
 import com.marvinformatics.jackson.transformer.TransformResult;
@@ -34,27 +37,34 @@ import org.eclipse.aether.util.artifact.JavaScopes;
 
 abstract class AbstractJacksonMojo extends AbstractMojo {
 
-  /// Target Jackson major version: `3` or `2`.
-  @Parameter(property = "jackson-transformer.to", defaultValue = "3")
+  /**
+   * Target Jackson major version, `3` or `2`; detected from the project's dependencies when unset.
+   */
+  @Parameter(property = "jackson-transformer.to")
   String to;
 
-  /// Target Jackson version; defaults to the version this plugin was tested with.
+  /** Target Jackson version; defaults to the version this plugin was tested with. */
   @Parameter(property = "jackson-transformer.jacksonVersion")
   String jacksonVersion;
 
-  /// Class name globs (`**` spans packages) whose link errors only warn.
+  /** Class name globs (`**` spans packages) whose link errors only warn. */
   @Parameter List<String> excludes = new ArrayList<>();
 
-  /// Rewrite `new ObjectMapper()` to `JsonMapper.builderWithJackson2Defaults().build()`.
+  /** Rewrite `new ObjectMapper()` to `JsonMapper.builderWithJackson2Defaults().build()`. */
   @Parameter(property = "jackson-transformer.jackson2Defaults", defaultValue = "false")
   boolean jackson2Defaults;
 
-  /// Fail the build when the link check finds an error.
+  /** Fail the build when the link check finds an error. */
   @Parameter(property = "jackson-transformer.failOnLinkError", defaultValue = "true")
   boolean failOnLinkError;
 
+  /** Skip this goal. */
   @Parameter(property = "jackson-transformer.skip", defaultValue = "false")
   boolean skip;
+
+  /** Skip quietly, instead of failing, when the project uses no Jackson; set by the extension. */
+  @Parameter(defaultValue = "false")
+  boolean skipWithoutJackson;
 
   @Parameter(defaultValue = "${project}", readonly = true, required = true)
   MavenProject project;
@@ -70,11 +80,47 @@ abstract class AbstractJacksonMojo extends AbstractMojo {
 
   @Component RepositorySystem repositorySystem;
 
-  Direction direction() {
-    return Direction.of(to);
+  private Direction direction;
+
+  /// The configured target, or the other major of the Jackson the project's non-test dependencies
+  /// use.
+  Direction direction() throws MojoFailureException {
+    if (direction == null) {
+      if (to != null && !to.isBlank()) {
+        direction = Direction.of(to);
+      } else {
+        var coordinates =
+            project.getArtifacts().stream()
+                .filter(a -> !Artifact.SCOPE_TEST.equals(a.getScope()))
+                .map(a -> new Coordinate(a.getGroupId(), a.getArtifactId(), a.getVersion()))
+                .toList();
+        try {
+          direction =
+              skipWithoutJackson
+                  ? DirectionDetector.findFromDependencies(coordinates).orElse(null)
+                  : DirectionDetector.fromDependencies(coordinates);
+        } catch (DirectionDetectionException e) {
+          throw new MojoFailureException(e.getMessage(), e);
+        }
+        if (direction == null) {
+          return null;
+        }
+        getLog().info("Detected target: " + direction.defaultClassifier());
+      }
+    }
+    return direction;
   }
 
-  String targetVersion() {
+  /// True when the extension bound this goal to a project without Jackson.
+  boolean noJackson() throws MojoFailureException {
+    if (direction() == null) {
+      getLog().info("No jackson-core or jackson-databind dependency; skipping");
+      return true;
+    }
+    return false;
+  }
+
+  String targetVersion() throws MojoFailureException {
     if (jacksonVersion != null && !jacksonVersion.isBlank()) {
       return jacksonVersion;
     }
@@ -90,7 +136,8 @@ abstract class AbstractJacksonMojo extends AbstractMojo {
 
   /// The given dependencies with every source-major Jackson artifact replaced by its target-major
   /// counterpart, target artifacts first so their versions win.
-  List<Path> targetClasspath(Collection<Artifact> artifacts) throws MojoExecutionException {
+  List<Path> targetClasspath(Collection<Artifact> artifacts)
+      throws MojoExecutionException, MojoFailureException {
     var replacements = new LinkedHashSet<String>();
     replacements.add(JacksonArtifacts.databind(direction()));
     var kept = new ArrayList<Artifact>();
@@ -103,7 +150,8 @@ abstract class AbstractJacksonMojo extends AbstractMojo {
         kept.add(artifact);
       }
     }
-    var resolved = resolve(replacements.stream().map(ga -> ga + ":" + targetVersion()).toList());
+    var version = targetVersion();
+    var resolved = resolve(replacements.stream().map(ga -> ga + ":" + version).toList());
     var byKey = new LinkedHashMap<String, Path>();
     resolved.forEach(byKey::putIfAbsent);
     kept.forEach(

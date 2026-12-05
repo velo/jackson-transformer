@@ -40,6 +40,7 @@ sourceSets.main {
 }
 
 tasks.javadoc {
+    javadocTool = javaToolchains.javadocToolFor { languageVersion = JavaLanguageVersion.of(25) }
     (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:all,-missing", "-quiet")
 }
 
@@ -60,12 +61,13 @@ val functionalTestTask = tasks.register<Test>("functionalTest") {
     classpath = functionalTest.runtimeClasspath
     useJUnitPlatform()
     systemProperty("jackson2.version", jackson2Version)
+    systemProperty("jackson3.version", jackson3Version)
 }
 
 tasks.check { dependsOn(functionalTestTask) }
 
 gradlePlugin {
-    website = "https://github.com/velo/jackson-transformer"
+    website = "https://velo.github.io/jackson-transformer/"
     vcsUrl = "https://github.com/velo/jackson-transformer"
     testSourceSets(functionalTest)
     plugins {
@@ -74,6 +76,13 @@ gradlePlugin {
             implementationClass = "com.marvinformatics.jackson.transformer.gradle.JacksonTransformerPlugin"
             displayName = "Jackson Transformer"
             description = "Produces a Jackson 3 (or Jackson 2) variant of a jar and runs the project's tests against it."
+            tags = listOf("jackson", "jackson3", "bytecode", "migration")
+        }
+        create("jacksonTransformerSettings") {
+            id = "com.marvinformatics.jackson-transformer.settings"
+            implementationClass = "com.marvinformatics.jackson.transformer.gradle.JacksonTransformerSettingsPlugin"
+            displayName = "Jackson Transformer (settings)"
+            description = "Applies the Jackson Transformer plugin to every project that uses Jackson."
             tags = listOf("jackson", "jackson3", "bytecode", "migration")
         }
     }
