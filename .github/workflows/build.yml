@@ -123,8 +123,8 @@ jobs:
       - name: Generate reference docs
         run: |
           ./mvnw -B -q install -DskipTests -Dinvoker.skip
-          ./mvnw -B -q -f jackson-transformer-core/pom.xml javadoc:javadoc
-          ./mvnw -B -q -f jackson-transformer-ant/pom.xml javadoc:javadoc
+          ./mvnw -B -q -U -f jackson-transformer-core/pom.xml org.apache.maven.plugins:maven-javadoc-plugin:javadoc
+          ./mvnw -B -q -U -f jackson-transformer-ant/pom.xml org.apache.maven.plugins:maven-javadoc-plugin:javadoc
           ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin javadoc
           mkdir -p docs/api
           cp -r jackson-transformer-core/target/reports/apidocs docs/api/core
