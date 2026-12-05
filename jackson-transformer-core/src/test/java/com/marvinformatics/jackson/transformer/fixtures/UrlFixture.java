@@ -14,12 +14,12 @@ public class UrlFixture implements Supplier<String> {
     var url = UrlFixture.class.getResource("url-fixture.json");
     var mapper = new ObjectMapper();
     try {
-      Map<String, Object> map = mapper.readValue(url, new TypeReference<>() {});
+      var fixtureProperties = mapper.readValue(url, new TypeReference<Map<String, Object>>() {});
       return mapper.readTree(url).get("name").asText()
           + ","
           + mapper.readValue(url, Map.class).size()
           + ","
-          + map.get("count")
+          + fixtureProperties.get("count")
           + ","
           + mapper.readerFor(Map.class).readValue(url);
     } catch (IOException e) {

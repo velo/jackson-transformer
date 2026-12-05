@@ -52,27 +52,28 @@ class MappingIntegrityTest {
   }
 
   @Test
-  void given_rebuildRules_when_checkedAgainstBothMajors_then_mutatorAndBuilderMethodExist() {
-    var raw = MappingRules.forDirection(Direction.TO_JACKSON_2);
+  void
+      given_rebuildRules_when_checkedAgainstBothMajors_then_mutatorMovesToBuilderAndReverseHasNone() {
+    var reverseRules = MappingRules.forDirection(Direction.TO_JACKSON_2);
     var broken = new ArrayList<String>();
-    for (var rule : forward.rebuilds()) {
+    for (var rule : forward.rebuildRules()) {
       if (jackson2
-          .methodsNamed("com/fasterxml/jackson/databind/ObjectMapper", rule.name())
+          .methodsNamed("com/fasterxml/jackson/databind/ObjectMapper", rule.mutatorName())
           .isEmpty()) {
-        broken.add("Jackson 2 lacks ObjectMapper." + rule.name());
+        broken.add("Jackson 2 lacks ObjectMapper." + rule.mutatorName());
       }
-      if (jackson3.methodsNamed(rule.owner(), rule.name()).size() > 0) {
-        broken.add("Jackson 3 still has " + rule.owner() + "." + rule.name());
+      if (!jackson3.methodsNamed(rule.owner(), rule.mutatorName()).isEmpty()) {
+        broken.add("Jackson 3 still has " + rule.owner() + "." + rule.mutatorName());
       }
       if (jackson3
-          .methodsNamed("tools/jackson/databind/cfg/MapperBuilder", rule.builderName())
+          .methodsNamed("tools/jackson/databind/cfg/MapperBuilder", rule.builderMethodName())
           .isEmpty()) {
-        broken.add("Jackson 3 lacks MapperBuilder." + rule.builderName());
+        broken.add("Jackson 3 lacks MapperBuilder." + rule.builderMethodName());
       }
     }
 
-    assertThat(forward.rebuilds()).isNotEmpty();
-    assertThat(raw.rebuilds()).isEmpty();
+    assertThat(forward.rebuildRules()).isNotEmpty();
+    assertThat(reverseRules.rebuildRules()).isEmpty();
     assertThat(broken).isEmpty();
   }
 

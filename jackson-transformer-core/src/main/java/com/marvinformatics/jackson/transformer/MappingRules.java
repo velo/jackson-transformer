@@ -49,13 +49,13 @@ public final class MappingRules {
   public record FieldRule(String owner, String name, String newOwner, String newName) {}
 
   /// A mutator of a mapper that Jackson 3 only offers on its builder.
-  public record RebuildRule(String owner, String name, String builderName) {}
+  public record RebuildRule(String owner, String mutatorName, String builderMethodName) {}
 
   private final List<PackageRule> packages;
   private final Map<String, String> types;
   private final List<MethodRule> methods;
   private final List<FieldRule> fields;
-  private final List<RebuildRule> rebuilds;
+  private final List<RebuildRule> rebuildRules;
 
   private MappingRules(
       List<PackageRule> packages,
@@ -70,7 +70,7 @@ public final class MappingRules {
     this.types = Map.copyOf(types);
     this.methods = List.copyOf(methods);
     this.fields = List.copyOf(fields);
-    this.rebuilds = List.copyOf(rebuilds);
+    this.rebuildRules = List.copyOf(rebuilds);
   }
 
   public static MappingRules forDirection(Direction direction) {
@@ -95,8 +95,8 @@ public final class MappingRules {
     return fields;
   }
 
-  public List<RebuildRule> rebuilds() {
-    return rebuilds;
+  public List<RebuildRule> rebuildRules() {
+    return rebuildRules;
   }
 
   /// Maps an internal class name, or returns it unchanged.
@@ -160,8 +160,8 @@ public final class MappingRules {
                     new FieldRule(mapType(f.owner()), f.name(), mapType(f.newOwner()), f.newName()))
             .toList();
     var mappedRebuilds =
-        rebuilds.stream()
-            .map(r -> new RebuildRule(mapType(r.owner()), r.name(), r.builderName()))
+        rebuildRules.stream()
+            .map(r -> new RebuildRule(mapType(r.owner()), r.mutatorName(), r.builderMethodName()))
             .toList();
     return new MappingRules(packages, types, mappedMethods, mappedFields, mappedRebuilds);
   }

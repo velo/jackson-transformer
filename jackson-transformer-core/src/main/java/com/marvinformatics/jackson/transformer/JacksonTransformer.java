@@ -11,11 +11,13 @@ import java.util.List;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.commons.ClassRemapper;
 import org.objectweb.asm.tree.ClassNode;
 
@@ -117,17 +119,29 @@ public final class JacksonTransformer {
           .forEach(c -> index.putOverlay(ClassIndex.ClassInfo.of(c.node())));
       var checker = new LinkChecker(index, direction, excludeMatcher());
       var problems = new ArrayList<LinkProblem>();
+      var floorNotes = new ArrayList<String>();
       var nextClass = 0;
       for (var i = 0; i < output.size(); i++) {
         if (output.get(i) != null) {
           continue;
         }
         var c = classes.get(nextClass++);
-        rewriter.rewriteCallSites(c.node());
+        var classFileVersion = c.node().version & 0xFFFF;
+        if (classFileVersion >= Opcodes.V1_8) {
+          rewriter.rewriteCallSites(c.node());
+        }
         if (c.prefix().isEmpty()) {
           index.putOverlay(ClassIndex.ClassInfo.of(c.node()));
         }
-        problems.addAll(checker.check(c.node()));
+        var classProblems = checker.check(c.node());
+        if (classFileVersion < Opcodes.V1_8 && !classProblems.isEmpty()) {
+          floorNotes.add(
+              c.node().name.replace('/', '.')
+                  + " is compiled for Java "
+                  + (classFileVersion - 44)
+                  + "; call sites are only rewritten in Java 8 or newer class files");
+        }
+        problems.addAll(classProblems);
         var writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
         c.node().accept(writer);
         output.set(
@@ -139,7 +153,7 @@ public final class JacksonTransformer {
               resources,
               rewriter.rewrites(),
               new LinkReport(problems),
-              rewriter.notes());
+              Stream.concat(rewriter.notes().stream(), floorNotes.stream()).toList());
       return new Outcome(output, summary);
     }
   }
