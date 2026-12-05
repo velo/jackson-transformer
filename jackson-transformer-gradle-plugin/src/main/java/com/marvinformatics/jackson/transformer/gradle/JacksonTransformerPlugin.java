@@ -8,7 +8,6 @@ import com.marvinformatics.jackson.transformer.JacksonArtifacts.Swap;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayDeque;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -48,7 +47,7 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
             project
                 .getProviders()
                 .gradleProperty("jackson-transformer.excludes")
-                .map(value -> Arrays.stream(value.split(",")).map(String::strip).filter(e -> !e.isEmpty()).toList())
+                .map(value -> List.of(value.split(",")))
                 .orElse(List.of()));
     extension.getJackson2Defaults().convention(false);
     extension.getFailOnLinkError().convention(true);
@@ -74,7 +73,8 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
     var runtime =
         swapped(project, extension, "jacksonTransformerRuntimeClasspath", main.getRuntimeClasspathConfigurationName());
     var testRuntime =
-        added(project, extension, "jacksonTransformerTestRuntimeClasspath", test.getRuntimeClasspathConfigurationName());
+        createClasspathWithBothJacksonMajors(
+            project, extension, "jacksonTransformerTestRuntimeClasspath", test.getRuntimeClasspathConfigurationName());
     var work = project.getLayout().getBuildDirectory().dir(extension.getClassifier().map(c -> "jackson-transformer/" + c));
 
     var jar = project.getTasks().named(JavaPlugin.JAR_TASK_NAME, Jar.class);
@@ -206,12 +206,11 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
     return configuration;
   }
 
-  /// A copy of `source` plus the target-major counterpart of every Jackson artifact it resolves;
-  /// both majors stay, since other libraries on a test classpath may still need the source one.
-  private static Configuration added(
-      Project project, JacksonTransformerExtension extension, String name, String source) {
-    var sourceConfiguration = project.getConfigurations().getByName(source);
-    var configuration = project.getConfigurations().create(name);
+  /// Both majors stay, since other libraries on a test classpath may still need the source one.
+  private static Configuration createClasspathWithBothJacksonMajors(
+      Project project, JacksonTransformerExtension extension, String configurationName, String sourceConfigurationName) {
+    var sourceConfiguration = project.getConfigurations().getByName(sourceConfigurationName);
+    var configuration = project.getConfigurations().create(configurationName);
     configuration.setCanBeConsumed(false);
     configuration.extendsFrom(sourceConfiguration);
     configuration
@@ -219,24 +218,17 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
         .addAllLater(
             root(sourceConfiguration)
                 .zip(
-                    extension.getTo().zip(extension.getJacksonVersion(), (to, version) -> to + ":" + version),
-                    (root, target) -> {
-                      var direction = Direction.of(target.substring(0, target.indexOf(':')));
-                      var version = target.substring(target.indexOf(':') + 1);
-                      var modules = new LinkedHashSet<String>();
-                      modules.add(JacksonArtifacts.databind(direction));
-                      for (var coordinate : coordinates(root)) {
-                        if (JacksonArtifacts.swap(direction, coordinate.groupId(), coordinate.artifactId())
-                            instanceof Swap.Replace replace) {
-                          modules.add(replace.groupId() + ":" + replace.artifactId());
-                        }
-                      }
-                      return modules.stream()
-                          .map(module -> (Dependency) project.getDependencies().create(module + ":" + version))
-                          .toList();
-                    }));
+                    extension.getTo().zip(extension.getJacksonVersion(), TargetJackson::new),
+                    (sourceRoot, targetMajorAndVersion) ->
+                        JacksonArtifacts.counterparts(Direction.of(targetMajorAndVersion.major()), coordinates(sourceRoot))
+                            .stream()
+                            .map(module -> (Dependency) project.getDependencies()
+                                .create(module + ":" + targetMajorAndVersion.version()))
+                            .toList()));
     return configuration;
   }
+
+  private record TargetJackson(String major, String version) {}
 
   private static Provider<ResolvedComponentResult> root(Configuration configuration) {
     return configuration.getIncoming().getResolutionResult().getRootComponent();

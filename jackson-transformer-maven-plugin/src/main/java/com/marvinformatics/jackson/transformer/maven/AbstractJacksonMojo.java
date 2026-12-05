@@ -138,27 +138,38 @@ abstract class AbstractJacksonMojo extends AbstractMojo {
     }
   }
 
-  /// The given dependencies plus the target-major counterpart of every source-major Jackson
-  /// artifact, target artifacts first so their versions win; `keepSource` keeps the source-major
-  /// ones too, since other libraries on a test classpath may still need them.
-  List<Path> targetClasspath(Collection<Artifact> artifacts, boolean keepSource)
+  /// The given dependencies with each source-major Jackson artifact swapped for its counterpart.
+  List<Path> swappedClasspath(Collection<Artifact> artifacts)
       throws MojoExecutionException, MojoFailureException {
-    var replacements = new LinkedHashSet<String>();
-    replacements.add(JacksonArtifacts.databind(direction()));
+    return targetClasspath(artifacts, false);
+  }
+
+  /// The target-major counterparts ahead of the given dependencies, which keep their source-major
+  /// Jackson for test libraries that still need it.
+  List<Path> combineTargetAndSourceClasspaths(Collection<Artifact> artifacts)
+      throws MojoExecutionException, MojoFailureException {
+    return targetClasspath(artifacts, true);
+  }
+
+  private List<Path> targetClasspath(Collection<Artifact> artifacts, boolean keepSource)
+      throws MojoExecutionException, MojoFailureException {
+    var counterparts =
+        JacksonArtifacts.counterparts(
+            direction(),
+            artifacts.stream()
+                .map(a -> new Coordinate(a.getGroupId(), a.getArtifactId(), a.getVersion()))
+                .toList());
     var kept = new ArrayList<Artifact>();
     for (var artifact : artifacts) {
       var swap =
           JacksonArtifacts.swap(direction(), artifact.getGroupId(), artifact.getArtifactId());
-      if (swap instanceof JacksonArtifacts.Swap.Replace replace) {
-        replacements.add(replace.groupId() + ":" + replace.artifactId());
-      }
       if ((keepSource || swap instanceof JacksonArtifacts.Swap.Keep)
           && artifact.getFile() != null) {
         kept.add(artifact);
       }
     }
     var version = targetVersion();
-    var resolved = resolve(replacements.stream().map(ga -> ga + ":" + version).toList());
+    var resolved = resolve(counterparts.stream().map(ga -> ga + ":" + version).toList());
     var byKey = new LinkedHashMap<String, Path>();
     resolved.forEach(byKey::putIfAbsent);
     kept.forEach(

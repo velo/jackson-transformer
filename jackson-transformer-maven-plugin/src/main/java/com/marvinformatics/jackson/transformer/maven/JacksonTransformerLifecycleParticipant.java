@@ -50,8 +50,7 @@ public class JacksonTransformerLifecycleParticipant extends AbstractMavenLifecyc
     plugin.addExecution(execution("test", "verify", pluginConfiguration));
   }
 
-  /// Maven merged the plugin's `<configuration>` into its executions before this runs, so merge it
-  // here.
+  /// Maven merged the plugin's `<configuration>` into executions before this runs; merge it here.
   private static PluginExecution execution(String goal, String phase, Xpp3Dom pluginConfiguration) {
     var execution = new PluginExecution();
     execution.setId("jackson-transformer-" + goal);

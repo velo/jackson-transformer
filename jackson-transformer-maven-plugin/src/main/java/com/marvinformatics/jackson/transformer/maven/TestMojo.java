@@ -88,7 +88,7 @@ public class TestMojo extends AbstractJacksonMojo {
             .resolve(direction().defaultClassifier());
     var transformedClasses = work.resolve("classes");
     var transformedTestClasses = work.resolve("test-classes");
-    var dependencies = targetClasspath(project.getArtifacts(), true);
+    var dependencies = combineTargetAndSourceClasspaths(project.getArtifacts());
     if (Files.isDirectory(classes)) {
       transform(classes, transformedClasses, dependencies);
     }

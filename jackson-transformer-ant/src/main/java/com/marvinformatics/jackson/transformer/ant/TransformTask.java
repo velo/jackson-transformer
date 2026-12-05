@@ -3,9 +3,7 @@ package com.marvinformatics.jackson.transformer.ant;
 import java.io.File;
 import org.apache.tools.ant.BuildException;
 
-/// `<jt:transform input="app.jar" output="app-jackson3.jar" classpathref=".."
-// targetclasspathref=".."/>`
-/// writes the other Jackson major's variant of a jar or class directory.
+/// Writes the other Jackson major's variant of a jar or class directory.
 public class TransformTask extends AbstractJacksonTask {
 
   private File input;

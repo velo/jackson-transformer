@@ -68,7 +68,7 @@ public class TestTask extends AbstractJacksonTask {
                 "build/jackson-transformer/" + direction.defaultClassifier());
     var transformedClasses = new File(work, "classes");
     var transformedTestClasses = new File(work, "test-classes");
-    var dependencies = addedClasspath(direction);
+    var dependencies = combineTargetAndSourceClasspaths(direction);
     if (dependencies.stream().noneMatch(TestTask::hasLauncher)) {
       throw new BuildException(
           "Put junit-platform-launcher, in your JUnit version, on the classpath", getLocation());

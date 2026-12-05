@@ -43,7 +43,7 @@ public class TransformMojo extends AbstractJacksonMojo {
     var output =
         Path.of(project.getBuild().getDirectory())
             .resolve(project.getBuild().getFinalName() + "-" + effectiveClassifier + ".jar");
-    var classpath = targetClasspath(project.getArtifacts(), false);
+    var classpath = swappedClasspath(project.getArtifacts());
     transform(main.toPath(), output, classpath);
     if (Files.isRegularFile(output)) {
       projectHelper.attachArtifact(project, "jar", effectiveClassifier, output.toFile());

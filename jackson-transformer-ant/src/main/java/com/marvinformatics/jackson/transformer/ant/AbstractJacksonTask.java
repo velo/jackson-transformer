@@ -90,11 +90,11 @@ abstract class AbstractJacksonTask extends Task {
 
   /// The target classpath followed by the whole classpath: both majors stay, since other
   /// libraries on a test classpath may still need the source one.
-  List<File> addedClasspath(Direction direction) {
+  List<File> combineTargetAndSourceClasspaths(Direction direction) {
     requireTargetClasspath(direction);
-    var result = new ArrayList<>(files(targetClasspath));
-    result.addAll(files(classpath));
-    return result;
+    var combinedClasspath = new ArrayList<>(files(targetClasspath));
+    combinedClasspath.addAll(files(classpath));
+    return combinedClasspath;
   }
 
   private void requireTargetClasspath(Direction direction) {
@@ -128,11 +128,7 @@ abstract class AbstractJacksonTask extends Task {
     var result =
         JacksonTransformer.builder(direction(input))
             .classpath(linkClasspath.stream().map(File::toPath).toList())
-            .excludes(
-                Arrays.stream(excludes.split(","))
-                    .map(String::trim)
-                    .filter(e -> !e.isEmpty())
-                    .toList())
+            .excludes(List.of(excludes.split(",")))
             .jackson2Defaults(jackson2Defaults)
             .build()
             .transform(input.toPath(), output.toPath());
