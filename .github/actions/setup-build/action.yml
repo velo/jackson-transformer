@@ -3,11 +3,29 @@ description: Install JDKs 17 and 25 and restore the Maven and Gradle wrapper and
 
 inputs:
   cache:
-    description: "warm-up: download and save whatever cache is missing; require: fail on a cache miss; restore: restore what exists"
+    description: "require: fail on a cache miss; restore: restore what exists; warm-up: only look the caches up, for the warm-up job to fill"
     default: require
   gradle:
     description: "true to restore the Gradle wrapper and dependency caches too"
     default: "false"
+
+outputs:
+  mvnw-hit:
+    value: ${{ steps.mvnw.outputs.cache-hit }}
+  mvnw-key:
+    value: ${{ steps.mvnw.outputs.cache-primary-key }}
+  maven-hit:
+    value: ${{ steps.maven.outputs.cache-hit }}
+  maven-key:
+    value: ${{ steps.maven.outputs.cache-primary-key }}
+  gradlew-hit:
+    value: ${{ steps.gradlew.outputs.cache-hit }}
+  gradlew-key:
+    value: ${{ steps.gradlew.outputs.cache-primary-key }}
+  gradle-hit:
+    value: ${{ steps.gradle.outputs.cache-hit }}
+  gradle-key:
+    value: ${{ steps.gradle.outputs.cache-primary-key }}
 
 runs:
   using: composite
@@ -33,7 +51,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.m2/repository
-        key: maven-deps-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml') }}
+        key: maven-deps-${{ runner.os }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties', '.github/actions/setup-build/action.yml', '.github/workflows/build.yml') }}
         lookup-only: ${{ inputs.cache == 'warm-up' }}
         fail-on-cache-miss: ${{ inputs.cache == 'require' }}
 
@@ -52,80 +70,6 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ~/.gradle/caches
-        key: gradle-deps-${{ runner.os }}-${{ hashFiles('jackson-transformer-gradle-plugin/*.gradle.kts', 'jackson-transformer-gradle-plugin/gradle.properties', 'jackson-transformer-gradle-plugin/gradle/wrapper/gradle-wrapper.properties', 'pom.xml', '.github/actions/setup-build/action.yml') }}
+        key: gradle-deps-${{ runner.os }}-${{ hashFiles('jackson-transformer-gradle-plugin/*.gradle.kts', 'jackson-transformer-gradle-plugin/gradle.properties', 'jackson-transformer-gradle-plugin/gradle/wrapper/gradle-wrapper.properties', 'pom.xml', '.github/actions/setup-build/action.yml', '.github/workflows/build.yml') }}
         lookup-only: ${{ inputs.cache == 'warm-up' }}
         fail-on-cache-miss: ${{ inputs.cache == 'require' }}
-
-    - name: Download Maven wrapper distribution
-      if: inputs.cache == 'warm-up' && steps.mvnw.outputs.cache-hit != 'true'
-      shell: bash
-      run: for attempt in 1 2 3; do ./mvnw -B --version && exit 0; sleep $((attempt * 10)); done; exit 1
-
-    - name: Save Maven wrapper distribution
-      if: inputs.cache == 'warm-up' && steps.mvnw.outputs.cache-hit != 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.m2/wrapper
-        key: ${{ steps.mvnw.outputs.cache-primary-key }}
-
-    # Surefire resolves its JUnit provider only when tests run, and the Gradle build reads the core from mavenLocal
-    - name: Install the reactor with its tests
-      if: inputs.cache == 'warm-up' && (steps.maven.outputs.cache-hit != 'true' || (inputs.gradle == 'true' && steps.gradle.outputs.cache-hit != 'true'))
-      shell: bash
-      run: ./mvnw -B -T 1C install -Dinvoker.skip
-
-    - name: Download the javadoc plugin for the core
-      if: inputs.cache == 'warm-up' && steps.maven.outputs.cache-hit != 'true'
-      shell: bash
-      run: ./mvnw -B -f jackson-transformer-core/pom.xml org.apache.maven.plugins:maven-javadoc-plugin:javadoc
-
-    - name: Download the javadoc plugin for the Ant tasks
-      if: inputs.cache == 'warm-up' && steps.maven.outputs.cache-hit != 'true'
-      shell: bash
-      run: ./mvnw -B -f jackson-transformer-ant/pom.xml org.apache.maven.plugins:maven-javadoc-plugin:javadoc
-
-    - name: Download Gradle wrapper distribution
-      if: inputs.cache == 'warm-up' && inputs.gradle == 'true' && steps.gradlew.outputs.cache-hit != 'true'
-      shell: bash
-      run: ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin --version
-
-    - name: Save Gradle wrapper distribution
-      if: inputs.cache == 'warm-up' && inputs.gradle == 'true' && steps.gradlew.outputs.cache-hit != 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.gradle/wrapper
-        key: ${{ steps.gradlew.outputs.cache-primary-key }}
-
-    - name: Download Gradle dependencies with the plugin build
-      if: inputs.cache == 'warm-up' && inputs.gradle == 'true' && steps.gradle.outputs.cache-hit != 'true'
-      shell: bash
-      run: ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin build
-
-    - name: Download Gradle dependencies for the javadoc
-      if: inputs.cache == 'warm-up' && inputs.gradle == 'true' && steps.gradle.outputs.cache-hit != 'true'
-      shell: bash
-      run: ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin javadoc
-
-    - name: Stop the Gradle daemon
-      if: inputs.cache == 'warm-up' && inputs.gradle == 'true' && steps.gradle.outputs.cache-hit != 'true'
-      shell: bash
-      run: ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin --stop
-
-    - name: Save Gradle dependencies
-      if: inputs.cache == 'warm-up' && inputs.gradle == 'true' && steps.gradle.outputs.cache-hit != 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.gradle/caches
-        key: ${{ steps.gradle.outputs.cache-primary-key }}
-
-    - name: Drop this build's own artifacts from the Maven repository
-      if: inputs.cache == 'warm-up' && steps.maven.outputs.cache-hit != 'true'
-      shell: bash
-      run: rm -rf ~/.m2/repository/com/marvinformatics/jackson
-
-    - name: Save Maven dependencies
-      if: inputs.cache == 'warm-up' && steps.maven.outputs.cache-hit != 'true'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ~/.m2/repository
-        key: ${{ steps.maven.outputs.cache-primary-key }}
