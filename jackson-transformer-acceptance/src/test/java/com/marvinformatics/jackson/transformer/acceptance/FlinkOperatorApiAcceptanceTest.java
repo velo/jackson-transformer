@@ -1,11 +1,9 @@
 package com.marvinformatics.jackson.transformer.acceptance;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.tuple;
 
 import com.marvinformatics.jackson.transformer.Direction;
 import com.marvinformatics.jackson.transformer.JacksonTransformer;
-import com.marvinformatics.jackson.transformer.LinkProblem;
 import io.fabric8.kubernetes.client.utils.KubernetesSerialization;
 import java.io.File;
 import java.net.MalformedURLException;
@@ -66,23 +64,16 @@ class FlinkOperatorApiAcceptanceTest {
   }
 
   @Test
-  void given_originalJar_when_transformed_then_onlyTheReadTreeUrlCallFailsTheLinkCheck() {
+  void given_originalJar_when_transformed_then_everyReferenceLinks() {
     var underTest = transformer(List.of());
 
     var result = underTest.transform(apiJar(), temp.resolve("api-jackson3.jar"));
 
-    assertThat(result.report().errors())
-        .extracting(LinkProblem::className, LinkProblem::reference)
-        .containsExactly(
-            tuple(
-                "org/apache/flink/kubernetes/operator/api/validation/CrdCompatibilityChecker",
-                "tools.jackson.databind.ObjectMapper.readTree(Ljava/net/URL;)Ltools/jackson/databind/JsonNode;"));
+    assertThat(result.report().problems()).as(result.report().format()).isEmpty();
   }
 
   private Path transform() {
-    var result =
-        transformer(List.of(API_PACKAGE + "validation.CrdCompatibilityChecker"))
-            .transform(apiJar(), temp.resolve("api-jackson3.jar"));
+    var result = transformer(List.of()).transform(apiJar(), temp.resolve("api-jackson3.jar"));
     assertThat(result.report().hasErrors()).as(result.report().format()).isFalse();
     return temp.resolve("api-jackson3.jar");
   }

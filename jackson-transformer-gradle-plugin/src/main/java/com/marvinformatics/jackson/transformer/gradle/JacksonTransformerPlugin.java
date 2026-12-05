@@ -8,6 +8,7 @@ import com.marvinformatics.jackson.transformer.JacksonArtifacts.Swap;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -16,6 +17,7 @@ import java.util.Set;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.Configuration;
+import org.gradle.api.artifacts.Dependency;
 import org.gradle.api.artifacts.component.ModuleComponentSelector;
 import org.gradle.api.artifacts.result.ResolvedComponentResult;
 import org.gradle.api.artifacts.result.ResolvedDependencyResult;
@@ -40,7 +42,14 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
   public void apply(Project project) {
     var extension =
         project.getExtensions().create("jacksonTransformer", JacksonTransformerExtension.class);
-    extension.getExcludes().convention(List.of());
+    extension
+        .getExcludes()
+        .convention(
+            project
+                .getProviders()
+                .gradleProperty("jackson-transformer.excludes")
+                .map(value -> Arrays.stream(value.split(",")).map(String::strip).filter(e -> !e.isEmpty()).toList())
+                .orElse(List.of()));
     extension.getJackson2Defaults().convention(false);
     extension.getFailOnLinkError().convention(true);
     extension.getJacksonVersion().convention(extension.getTo().map(JacksonTransformerPlugin::defaultVersion));
@@ -65,7 +74,7 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
     var runtime =
         swapped(project, extension, "jacksonTransformerRuntimeClasspath", main.getRuntimeClasspathConfigurationName());
     var testRuntime =
-        swapped(project, extension, "jacksonTransformerTestRuntimeClasspath", test.getRuntimeClasspathConfigurationName());
+        added(project, extension, "jacksonTransformerTestRuntimeClasspath", test.getRuntimeClasspathConfigurationName());
     var work = project.getLayout().getBuildDirectory().dir(extension.getClassifier().map(c -> "jackson-transformer/" + c));
 
     var jar = project.getTasks().named(JavaPlugin.JAR_TASK_NAME, Jar.class);
@@ -194,6 +203,38 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
                 substitution.useTarget(JacksonArtifacts.databind(direction) + ":" + version);
               }
             });
+    return configuration;
+  }
+
+  /// A copy of `source` plus the target-major counterpart of every Jackson artifact it resolves;
+  /// both majors stay, since other libraries on a test classpath may still need the source one.
+  private static Configuration added(
+      Project project, JacksonTransformerExtension extension, String name, String source) {
+    var sourceConfiguration = project.getConfigurations().getByName(source);
+    var configuration = project.getConfigurations().create(name);
+    configuration.setCanBeConsumed(false);
+    configuration.extendsFrom(sourceConfiguration);
+    configuration
+        .getDependencies()
+        .addAllLater(
+            root(sourceConfiguration)
+                .zip(
+                    extension.getTo().zip(extension.getJacksonVersion(), (to, version) -> to + ":" + version),
+                    (root, target) -> {
+                      var direction = Direction.of(target.substring(0, target.indexOf(':')));
+                      var version = target.substring(target.indexOf(':') + 1);
+                      var modules = new LinkedHashSet<String>();
+                      modules.add(JacksonArtifacts.databind(direction));
+                      for (var coordinate : coordinates(root)) {
+                        if (JacksonArtifacts.swap(direction, coordinate.groupId(), coordinate.artifactId())
+                            instanceof Swap.Replace replace) {
+                          modules.add(replace.groupId() + ":" + replace.artifactId());
+                        }
+                      }
+                      return modules.stream()
+                          .map(module -> (Dependency) project.getDependencies().create(module + ":" + version))
+                          .toList();
+                    }));
     return configuration;
   }
 

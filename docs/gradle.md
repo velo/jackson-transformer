@@ -25,7 +25,7 @@ plugins {
 |---|---|---|
 | `jacksonTransformJar` | `assemble` | writes `build/libs/<name>-<version>-jackson3.jar` (or `-jackson2`) and adds it to every `maven-publish` publication |
 | `jacksonTransformClasses`, `jacksonTransformTestClasses` | | transform the main and test outputs |
-| `jacksonTest` | `check` | a `Test` task over the transformed test classes and the other major's runtime classpath |
+| `jacksonTest` | `check` | a `Test` task over the transformed test classes, with the other major's Jackson added to the test runtime classpath |
 
 The direction is detected from the main compile and runtime classpaths, without any settings.
 The `jacksonTransformer` extension holds the overrides:
@@ -40,5 +40,10 @@ jacksonTransformer {
     failOnLinkError = true
 }
 ```
+
+`excludes` also reads the `jackson-transformer.excludes` Gradle property, comma-separated, so
+`./gradlew build -Pjackson-transformer.excludes=org/example/**/Legacy*` needs no build script
+change. `jacksonTest` keeps your own Jackson next to the other major, so a test library still on
+it keeps working; filter tests out of it like any `Test` task.
 
 The [javadoc](reference/api.md) documents the extension and the task types.

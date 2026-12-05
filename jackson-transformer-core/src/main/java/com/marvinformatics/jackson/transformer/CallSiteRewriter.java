@@ -31,6 +31,9 @@ final class CallSiteRewriter {
       "tools/jackson/databind/json/JsonMapper$Builder";
 
   private static final String ITERATOR = "java/util/Iterator";
+  private static final String URL = "java/net/URL";
+  private static final String INPUT_STREAM = "java/io/InputStream";
+  private static final Set<String> URL_READS = Set.of("readTree", "readValue", "readValues");
   private static final Set<String> COLLECTIONS =
       Set.of("java/util/Collection", "java/util/Set", "java/util/List", "java/lang/Iterable");
 
@@ -40,6 +43,7 @@ final class CallSiteRewriter {
   private final boolean jackson2Defaults;
   private final Map<String, Boolean> managed = new HashMap<>();
   private final List<String> notes = new ArrayList<>();
+  private final MapperMutators mutators;
   private int rewrites;
 
   CallSiteRewriter(
@@ -48,6 +52,7 @@ final class CallSiteRewriter {
     this.rules = rules;
     this.direction = direction;
     this.jackson2Defaults = jackson2Defaults;
+    this.mutators = new MapperMutators(index, rules.rebuilds(), notes);
   }
 
   List<String> notes() {
@@ -55,7 +60,7 @@ final class CallSiteRewriter {
   }
 
   int rewrites() {
-    return rewrites;
+    return rewrites + mutators.rewrites();
   }
 
   void renameOverrides(ClassNode node) {
@@ -92,6 +97,7 @@ final class CallSiteRewriter {
       if (method.instructions == null) {
         continue;
       }
+      mutators.rewrite(node, method);
       for (var insn : method.instructions.toArray()) {
         if (insn instanceof MethodInsnNode call) {
           rewriteCall(node, method, call);
@@ -149,6 +155,9 @@ final class CallSiteRewriter {
         return;
       }
     }
+    if (readFromUrl(node, method, call)) {
+      return;
+    }
     var next = nextReal(call);
     var popsResult = next != null && next.getOpcode() == Opcodes.POP;
     compatible(
@@ -159,6 +168,30 @@ final class CallSiteRewriter {
             true,
             popsResult)
         .ifPresent(candidate -> adaptReturn(method, call, candidate.descriptor(), next));
+  }
+
+  /// Jackson 3 dropped the `URL` overloads of `readTree`, `readValue` and `readValues`; the call
+  /// goes through a helper that opens the stream, and closes it unless the result reads lazily.
+  private boolean readFromUrl(ClassNode node, MethodNode method, MethodInsnNode call) {
+    var arguments = Type.getArgumentTypes(call.desc);
+    if (!URL_READS.contains(call.name)
+        || call.getOpcode() == Opcodes.INVOKESTATIC
+        || (node.access & Opcodes.ACC_INTERFACE) != 0
+        || arguments.length == 0
+        || !URL.equals(arguments[0].getInternalName())) {
+      return false;
+    }
+    arguments[0] = Type.getObjectType(INPUT_STREAM);
+    var streamDescriptor = Type.getMethodDescriptor(Type.getReturnType(call.desc), arguments);
+    if (!index.resolveMethod(call.owner, call.name, streamDescriptor).isFound()) {
+      return false;
+    }
+    var helper =
+        UrlReadHelper.create(node, call, streamDescriptor, !"readValues".equals(call.name));
+    method.instructions.set(
+        call, new MethodInsnNode(Opcodes.INVOKESTATIC, node.name, helper.name, helper.desc, false));
+    rewrites++;
+    return true;
   }
 
   /// Jackson 3 returns a collection where Jackson 2 returns an iterator; a call used as a

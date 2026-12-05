@@ -8,6 +8,7 @@
   <packaging>pom</packaging>
 
   <modules>
+    <module>legacy-module</module>
     <module>jackson2-module</module>
     <module>jackson3-module</module>
     <module>plain-module</module>

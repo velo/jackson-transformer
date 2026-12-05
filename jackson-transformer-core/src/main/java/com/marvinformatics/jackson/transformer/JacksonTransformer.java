@@ -179,7 +179,7 @@ public final class JacksonTransformer {
   static Pattern glob(String glob) {
     var regex = new StringBuilder();
     for (var i = 0; i < glob.length(); i++) {
-      var c = glob.charAt(i);
+      var c = glob.charAt(i) == '/' ? '.' : glob.charAt(i);
       if (c == '*' && i + 1 < glob.length() && glob.charAt(i + 1) == '*') {
         regex.append(".*");
         i++;
@@ -271,9 +271,10 @@ public final class JacksonTransformer {
       return this;
     }
 
-    /// Class name globs (`**` spans packages) whose link errors are reported as warnings.
+    /// Class name globs (`**` spans packages, `.` or `/` separates them) whose link errors are
+    /// reported as warnings.
     public Builder excludes(List<String> globs) {
-      excludes.addAll(globs);
+      globs.stream().map(String::strip).filter(g -> !g.isEmpty()).forEach(excludes::add);
       return this;
     }
 

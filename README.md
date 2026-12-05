@@ -48,6 +48,26 @@ derived from OpenRewrite's `UpgradeJackson_2_3` recipe. The 3 → 2 direction in
 ## Maven extension
 
 ```xml
+<!-- pom.xml -->
+<build>
+  <plugins>
+    <plugin>
+      <groupId>com.marvinformatics.jackson</groupId>
+      <artifactId>jackson-transformer-maven-plugin</artifactId>
+      <version>VERSION</version>
+      <extensions>true</extensions>
+    </plugin>
+  </plugins>
+</build>
+```
+
+Every `jar` module gets `transform` bound to `package`, which attaches the `jackson3` or
+`jackson2` jar for `install`/`deploy`, and `test` bound to `verify`. A module without Jackson is
+skipped. To opt a module out, set `jackson-transformer.skip=true`; to skip only the tests, set
+`jackson-transformer.test.skip=true`. Without touching the pom, the same plugin listed in
+`.mvn/extensions.xml` does the same for the whole build:
+
+```xml
 <!-- .mvn/extensions.xml -->
 <extensions>
   <extension>
@@ -58,11 +78,10 @@ derived from OpenRewrite's `UpgradeJackson_2_3` recipe. The 3 → 2 direction in
 </extensions>
 ```
 
-No pom changes are needed. Every `jar` module gets `transform` bound to `package`, which attaches
-the `jackson3` or `jackson2` jar for `install`/`deploy`, and `test` bound to `verify`. A module
-without Jackson is skipped. To opt a module out, set `jackson-transformer.skip=true`; to skip
-only the tests, set `jackson-transformer.test.skip=true`. The plugin declared with
-`<extensions>true</extensions>` does the same for one project.
+List parameters are user properties too, comma-separated, for example
+`-Djackson-transformer.excludes=com/example/legacy/**` or
+`-Djackson-transformer.testExcludes=.*KubeApiTest`. Maven 3.9, 3.10 and 4 are supported and
+tested.
 
 ## Maven plugin
 
@@ -119,7 +138,7 @@ the jar; no Ivy plugin is needed. See [Ant and Ivy](https://velo.github.io/jacks
 java -jar jackson-transformer-cli.jar app.jar app-jackson3.jar
 java -jar jackson-transformer-cli.jar classes/ classes-jackson3/ --to 3 \
     --classpath jackson-databind-3.jar:jackson-core-3.jar:jackson-dataformat-yaml-3.jar \
-    --exclude '**.CrdCompatibilityChecker' --jackson2-defaults
+    --exclude '**.LegacyLoader' --jackson2-defaults
 ```
 
 Without `--to` the target is detected from the classes the input references. Without

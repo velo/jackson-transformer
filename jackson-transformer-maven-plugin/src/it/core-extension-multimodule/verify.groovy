@@ -18,4 +18,6 @@ assert log.contains('No jackson-core or jackson-databind dependency; skipping')
 assert log.contains('Skipping tests against transformed classes')
 assert log.contains('mapper=tools.jackson.databind')
 assert log.contains('mapper=com.fasterxml.jackson.databind')
-assert log.count('Transformed tests run: 2, failures: 0') == 2
+assert log.count('Transformed tests run: 2, failures: 0') == 1
+assert log.count('Transformed tests run: 3, failures: 0') == 1
+assert !new File(basedir, 'legacy-module/target').list().any { it.contains('-jackson') }

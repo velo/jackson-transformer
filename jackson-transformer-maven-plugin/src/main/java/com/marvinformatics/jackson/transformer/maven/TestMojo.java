@@ -41,8 +41,19 @@ public class TestMojo extends AbstractJacksonMojo {
   @Parameter(property = "maven.test.skip", defaultValue = "false")
   boolean skipTestCompilation;
 
-  /** Class name regular expressions of the tests to run; defaults to JUnit's standard pattern. */
-  @Parameter List<String> includes = new ArrayList<>();
+  /**
+   * Class name regular expressions of the tests to run; defaults to JUnit's standard pattern;
+   * comma-separated as a user property.
+   */
+  @Parameter(property = "jackson-transformer.includes")
+  List<String> includes = new ArrayList<>();
+
+  /**
+   * Class name regular expressions of tests not to run against the transformed classes, such as
+   * tests that bind a library still on the source major; comma-separated as a user property.
+   */
+  @Parameter(property = "jackson-transformer.testExcludes")
+  List<String> testExcludes = new ArrayList<>();
 
   /** Extra JVM arguments for the forked test JVM. */
   @Parameter(property = "jackson-transformer.argLine")
@@ -77,7 +88,7 @@ public class TestMojo extends AbstractJacksonMojo {
             .resolve(direction().defaultClassifier());
     var transformedClasses = work.resolve("classes");
     var transformedTestClasses = work.resolve("test-classes");
-    var dependencies = targetClasspath(project.getArtifacts());
+    var dependencies = targetClasspath(project.getArtifacts(), true);
     if (Files.isDirectory(classes)) {
       transform(classes, transformedClasses, dependencies);
     }
@@ -135,6 +146,7 @@ public class TestMojo extends AbstractJacksonMojo {
       command.add(RUNNER_MAIN);
       command.add(testClasses.toString());
       command.addAll(includes);
+      testExcludes.forEach(e -> command.add("!" + e));
       getLog().info("Running tests against " + direction().defaultClassifier() + " classes");
       var process =
           new ProcessBuilder(command)

@@ -52,6 +52,31 @@ class MappingIntegrityTest {
   }
 
   @Test
+  void given_rebuildRules_when_checkedAgainstBothMajors_then_mutatorAndBuilderMethodExist() {
+    var raw = MappingRules.forDirection(Direction.TO_JACKSON_2);
+    var broken = new ArrayList<String>();
+    for (var rule : forward.rebuilds()) {
+      if (jackson2
+          .methodsNamed("com/fasterxml/jackson/databind/ObjectMapper", rule.name())
+          .isEmpty()) {
+        broken.add("Jackson 2 lacks ObjectMapper." + rule.name());
+      }
+      if (jackson3.methodsNamed(rule.owner(), rule.name()).size() > 0) {
+        broken.add("Jackson 3 still has " + rule.owner() + "." + rule.name());
+      }
+      if (jackson3
+          .methodsNamed("tools/jackson/databind/cfg/MapperBuilder", rule.builderName())
+          .isEmpty()) {
+        broken.add("Jackson 3 lacks MapperBuilder." + rule.builderName());
+      }
+    }
+
+    assertThat(forward.rebuilds()).isNotEmpty();
+    assertThat(raw.rebuilds()).isEmpty();
+    assertThat(broken).isEmpty();
+  }
+
+  @Test
   void given_fieldRules_when_resolvedOnJackson3_then_newFieldExists() {
     var broken =
         forward.fields().stream()

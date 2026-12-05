@@ -88,8 +88,16 @@ abstract class AbstractJacksonTask extends Task {
     return direction;
   }
 
-  /// The classpath with its Jackson jars replaced by the target classpath.
-  List<File> swappedClasspath(Direction direction) {
+  /// The target classpath followed by the whole classpath: both majors stay, since other
+  /// libraries on a test classpath may still need the source one.
+  List<File> addedClasspath(Direction direction) {
+    requireTargetClasspath(direction);
+    var result = new ArrayList<>(files(targetClasspath));
+    result.addAll(files(classpath));
+    return result;
+  }
+
+  private void requireTargetClasspath(Direction direction) {
     if (targetClasspath == null) {
       throw new BuildException(
           "Set targetclasspath to the "
@@ -97,6 +105,11 @@ abstract class AbstractJacksonTask extends Task {
               + " jars (jackson-databind and the modules you use), e.g. from ivy:cachepath",
           getLocation());
     }
+  }
+
+  /// The classpath with its Jackson jars replaced by the target classpath.
+  List<File> swappedClasspath(Direction direction) {
+    requireTargetClasspath(direction);
     var result = new ArrayList<File>();
     for (var file : files(classpath)) {
       var swapped =

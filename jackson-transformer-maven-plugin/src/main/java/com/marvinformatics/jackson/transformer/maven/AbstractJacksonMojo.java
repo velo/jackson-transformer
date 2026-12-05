@@ -18,11 +18,11 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
+import javax.inject.Inject;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
-import org.apache.maven.plugins.annotations.Component;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
 import org.eclipse.aether.RepositorySystem;
@@ -47,8 +47,12 @@ abstract class AbstractJacksonMojo extends AbstractMojo {
   @Parameter(property = "jackson-transformer.jacksonVersion")
   String jacksonVersion;
 
-  /** Class name globs (`**` spans packages) whose link errors only warn. */
-  @Parameter List<String> excludes = new ArrayList<>();
+  /**
+   * Class name globs (`**` spans packages, `.` or `/` separates them) whose link errors only warn;
+   * comma-separated as a user property.
+   */
+  @Parameter(property = "jackson-transformer.excludes")
+  List<String> excludes = new ArrayList<>();
 
   /** Rewrite `new ObjectMapper()` to `JsonMapper.builderWithJackson2Defaults().build()`. */
   @Parameter(property = "jackson-transformer.jackson2Defaults", defaultValue = "false")
@@ -78,7 +82,7 @@ abstract class AbstractJacksonMojo extends AbstractMojo {
       required = true)
   List<RemoteRepository> remoteRepositories;
 
-  @Component RepositorySystem repositorySystem;
+  @Inject RepositorySystem repositorySystem;
 
   private Direction direction;
 
@@ -134,9 +138,10 @@ abstract class AbstractJacksonMojo extends AbstractMojo {
     }
   }
 
-  /// The given dependencies with every source-major Jackson artifact replaced by its target-major
-  /// counterpart, target artifacts first so their versions win.
-  List<Path> targetClasspath(Collection<Artifact> artifacts)
+  /// The given dependencies plus the target-major counterpart of every source-major Jackson
+  /// artifact, target artifacts first so their versions win; `keepSource` keeps the source-major
+  /// ones too, since other libraries on a test classpath may still need them.
+  List<Path> targetClasspath(Collection<Artifact> artifacts, boolean keepSource)
       throws MojoExecutionException, MojoFailureException {
     var replacements = new LinkedHashSet<String>();
     replacements.add(JacksonArtifacts.databind(direction()));
@@ -146,7 +151,9 @@ abstract class AbstractJacksonMojo extends AbstractMojo {
           JacksonArtifacts.swap(direction(), artifact.getGroupId(), artifact.getArtifactId());
       if (swap instanceof JacksonArtifacts.Swap.Replace replace) {
         replacements.add(replace.groupId() + ":" + replace.artifactId());
-      } else if (swap instanceof JacksonArtifacts.Swap.Keep && artifact.getFile() != null) {
+      }
+      if ((keepSource || swap instanceof JacksonArtifacts.Swap.Keep)
+          && artifact.getFile() != null) {
         kept.add(artifact);
       }
     }

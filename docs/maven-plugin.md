@@ -34,11 +34,14 @@ Every parameter is an override:
 ## How `test` works
 
 1. `test` transforms `target/classes` and `target/test-classes`.
-2. It swaps each Jackson dependency on the test classpath for its other-major counterpart.
-   Jackson 3 has `jackson-datatype-jsr310` and `-jdk8` built in, so those are dropped.
+2. It adds the other-major counterpart of each Jackson dependency to the test classpath, ahead
+   of your own Jackson, which stays: the majors use different packages, so a test library still
+   on your major keeps working. Jackson 3 has `jackson-datatype-jsr310` and `-jdk8` built in, so
+   those have no counterpart.
 3. It forks a JVM and runs the tests on the JUnit Platform, with a launcher that matches your
    `junit-platform-engine`.
 
-The tests must run on the JUnit Platform (JUnit 5 or 6).
+The tests must run on the JUnit Platform (JUnit 5 or 6). `includes` and `testExcludes` take
+test class name regular expressions, for a test that cannot run against the other major.
 
 Every goal and parameter is listed in the [goal reference](reference/maven-goals.md).

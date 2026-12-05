@@ -5,23 +5,28 @@ Jackson 3. When fabric8 8 reads a `FlinkDeployment` with the original jar, `flin
 comes back **empty**. Nothing fails: the Jackson 2 annotations on the field are invisible to
 Jackson 3.
 
-Run the CLI with Jackson 3 core, databind, annotations and dataformat-yaml on the classpath:
+Run the CLI with Jackson 3 core, databind, dataformat-yaml and `jackson-annotations` on the
+classpath:
 
 ```text
-Transformed 115 class(es), 0 resource(s), 10 member rewrite(s)
+Transformed 115 class(es), 0 resource(s), 11 member rewrite(s)
 NOTE org.apache.flink.kubernetes.operator.api.utils.SpecUtils.<clinit> creates new ObjectMapper(); Jackson 3 defaults differ (see --jackson2-defaults)
-Link check: 1 error(s), 0 warning(s)
-  ERROR org.apache.flink.kubernetes.operator.api.validation.CrdCompatibilityChecker in getSchema(Ljava/lang/String;)Ltools/jackson/databind/JsonNode;: method not found: tools.jackson.databind.ObjectMapper.readTree(Ljava/net/URL;)Ltools/jackson/databind/JsonNode;
+Link check passed: every Jackson reference resolves.
 ```
 
-`readTree(URL)` has no Jackson 3 equivalent, and `CrdCompatibilityChecker` is a build-time tool,
-so exclude it:
+`CrdCompatibilityChecker` calls `readTree(URL)`, which Jackson 3 dropped; it now reads from
+`url.openStream()`. With the transformed jar, fabric8 8 reads the `FlinkDeployment` with its
+`flinkConfiguration` intact. The project's acceptance test checks both outcomes on every build:
+the original jar loses the configuration and the transformed jar keeps it.
 
-```shell
-java -jar jackson-transformer-cli.jar flink-kubernetes-operator-api-1.16.1.jar out.jar \
-    --classpath "$JACKSON3_JARS" --exclude '**.CrdCompatibilityChecker' --jackson2-defaults
-```
+## The operator's own build
 
-With the transformed jar, fabric8 8 reads the `FlinkDeployment` with its `flinkConfiguration`
-intact. The project's acceptance test checks both outcomes on every build: the original jar
-loses the configuration and the transformed jar keeps it.
+`scripts/flink-operator-acceptance.sh` builds the operator's `main` branch with the extension
+and no pom change. The link check passes for the main and test classes, and 41 of the module's
+42 tests pass against the Jackson 3 classes. `ConfigObjectNodeTest` registers a module on a
+`final` mapper field, which is rebuilt and stored back.
+
+`FlinkConfigurationYamlSupportTest` is left out with
+`-Djackson-transformer.testExcludes=.*FlinkConfigurationYamlSupportTest`: it reads a fabric8 7
+`CustomResourceDefinition` with its own mapper, now on Jackson 3, but fabric8 7 models are
+annotated for Jackson 2. That test needs fabric8 8, which the transformer does not provide.

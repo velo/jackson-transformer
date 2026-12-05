@@ -44,7 +44,7 @@ class MainTest {
 
     assertThat(exitCode).isEqualTo(1);
     assertThat(console.toString())
-        .contains("method not found: tools.jackson.databind.ObjectMapper.readTree(Ljava/net/URL;)");
+        .contains("method not found: tools.jackson.databind.ObjectMapper.enable(");
     assertThat(out).doesNotExist();
   }
 

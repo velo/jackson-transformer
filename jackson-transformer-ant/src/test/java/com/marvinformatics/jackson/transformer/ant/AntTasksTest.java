@@ -41,7 +41,7 @@ class AntTasksTest {
             "Detected target: jackson3",
             "Link check passed",
             "mapper=tools.jackson.databind",
-            "Transformed tests run: 2, failures: 0");
+            "Transformed tests run: 3, failures: 0");
   }
 
   @Test

@@ -4,3 +4,4 @@ assert new File(localRepositoryPath, 'com/example/build-extension/1.0/build-exte
 assert log.contains('Detected target: jackson3')
 assert log.contains('mapper=tools.jackson.databind')
 assert log.contains('Transformed tests run: 2, failures: 0')
+assert log.contains('WARNING com.example.Unsupported')

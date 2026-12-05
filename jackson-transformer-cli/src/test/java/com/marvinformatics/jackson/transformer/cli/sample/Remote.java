@@ -1,13 +1,11 @@
 package com.marvinformatics.jackson.transformer.cli.sample;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.io.IOException;
-import java.net.URL;
+import com.fasterxml.jackson.databind.SerializationFeature;
 
 public class Remote {
 
-  public JsonNode read(URL url) throws IOException {
-    return new ObjectMapper().readTree(url);
+  public ObjectMapper indent(ObjectMapper mapper) {
+    return mapper.enable(SerializationFeature.INDENT_OUTPUT);
   }
 }

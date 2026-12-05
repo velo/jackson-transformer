@@ -2,9 +2,9 @@ package com.marvinformatics.jackson.transformer.maven;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import javax.inject.Inject;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
-import org.apache.maven.plugins.annotations.Component;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
@@ -23,7 +23,7 @@ public class TransformMojo extends AbstractJacksonMojo {
   @Parameter(property = "jackson-transformer.classifier")
   String classifier;
 
-  @Component MavenProjectHelper projectHelper;
+  @Inject MavenProjectHelper projectHelper;
 
   @Override
   public void execute() throws MojoExecutionException, MojoFailureException {
@@ -43,7 +43,7 @@ public class TransformMojo extends AbstractJacksonMojo {
     var output =
         Path.of(project.getBuild().getDirectory())
             .resolve(project.getBuild().getFinalName() + "-" + effectiveClassifier + ".jar");
-    var classpath = targetClasspath(project.getArtifacts());
+    var classpath = targetClasspath(project.getArtifacts(), false);
     transform(main.toPath(), output, classpath);
     if (Files.isRegularFile(output)) {
       projectHelper.attachArtifact(project, "jar", effectiveClassifier, output.toFile());

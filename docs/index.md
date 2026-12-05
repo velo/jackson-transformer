@@ -12,7 +12,7 @@ classpath decides which.
 
 | Use it from | Setup |
 |---|---|
-| [Maven, as an extension](maven-extension.md) | one line in `.mvn/extensions.xml`, no pom change |
+| [Maven, as an extension](maven-extension.md) | the plugin with `<extensions>true</extensions>`, or `.mvn/extensions.xml` without a pom change |
 | [Maven, as a plugin](maven-plugin.md) | the `transform` and `test` goals |
 | [Gradle](gradle.md) | a settings plugin for every project, or a project plugin |
 | [Ant and Ivy](ant-ivy.md) | `<jt:transform>` and `<jt:test>` |
