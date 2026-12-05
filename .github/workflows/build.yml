@@ -59,7 +59,7 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
-          ./mvnw -B versions:set -DnewVersion="${TAG#v}" -DprocessAllModules
+          ./mvnw -B -U org.codehaus.mojo:versions-maven-plugin:set -DnewVersion="${TAG#v}" -DprocessAllModules
 
       - name: Build and test
         if: env.PUBLISH != 'true'
@@ -118,7 +118,7 @@ jobs:
           TAG: ${{ github.event.release.tag_name }}
         run: |
           echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
-          ./mvnw -B versions:set -DnewVersion="${TAG#v}" -DprocessAllModules
+          ./mvnw -B -U org.codehaus.mojo:versions-maven-plugin:set -DnewVersion="${TAG#v}" -DprocessAllModules
 
       - name: Generate reference docs
         run: |
