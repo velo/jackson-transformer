@@ -46,7 +46,7 @@ Never `cd`; use absolute paths, `mvnw -f`, `gradlew -p`.
 ./mvnw spotless:apply                               # format Java (google-java-format) and poms
 ./mvnw -B -Prelease -Dgpg.skip verify               # check sources/javadoc jars build
 ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin build
-scripts/maven-its.sh ci/maven-3.9 ci/maven-3.10 ci/maven-4  # invoker ITs per Maven, in docker
+scripts/maven-its.sh ci/maven-3.9 ci/maven-3.10 ci/maven-4  # invoker ITs per Maven, via mvnw
 ```
 
 The script needs `./mvnw install` first.
@@ -97,7 +97,8 @@ the steps before it built.
 - Maven support: the plugin compiles against the Maven API in `maven.version` (it may move) and
   declares 3.9.0 as its minimum (`<prerequisites>`, which becomes `requiredMavenVersion`). The
   `maven-its` CI matrix runs the invoker ITs on the 3.9 floor, the latest 3.x and the latest 4.x,
-  each pinned by a one-line, never-built `ci/maven-*/Dockerfile` that Dependabot bumps. The
+  each pinned by a one-line, never-built `ci/maven-*/Dockerfile` that Dependabot bumps; only its
+  tag matters, `scripts/maven-its.sh` runs that version through a copy of `mvnw`. The
   build's own wrapper stays below 3.10, which breaks the Central bundle.
 - Commits: `git commit -s -S -m "<single line>"`, no co-author or tool attribution.
 - Never commit, push, release or change repository settings unless the user asks in that prompt.

@@ -1,7 +1,8 @@
 #!/bin/bash
 #
-# Runs the Maven plugin and extension invoker ITs on the Maven of a
-# ci/maven-*/Dockerfile image, after the reactor is installed with ./mvnw.
+# Runs the Maven plugin and extension invoker ITs on the Maven version a
+# ci/maven-*/Dockerfile tag names, through the Maven wrapper, after the reactor
+# is installed with ./mvnw.
 
 set -euo pipefail
 
@@ -12,8 +13,9 @@ usage() {
   cat <<EOF
 Usage: $(basename "$0") MAVEN_DIR...
 
-Runs the invoker ITs of jackson-transformer-maven-plugin with the Maven of
-each image named by MAVEN_DIR/Dockerfile, e.g. ci/maven-3.9 ci/maven-4.
+Runs the invoker ITs of jackson-transformer-maven-plugin on the Maven version
+each MAVEN_DIR/Dockerfile tag names, e.g. ci/maven-3.9 ci/maven-4. The wrapper
+keeps each distribution in ~/.m2/wrapper/dists.
 Install the reactor first: ./mvnw install -DskipTests -Dinvoker.skip
 
 Example:
@@ -33,14 +35,19 @@ run_its() {
     err "no FROM line in ${dockerfile}"
     return 2
   fi
-  err "running ITs on ${image%@*}"
-  docker run --rm --user "$(id -u):$(id -g)" \
-    -v "${HOME}/.m2/repository:/var/maven/repository" \
-    -v "${REPO_ROOT}:${REPO_ROOT}" \
-    "${image}" \
-    mvn -B -ntp -Duser.home=/var/maven \
-    -Dmaven.repo.local=/var/maven/repository \
+  local version="${image#*:}"
+  version="${version%%-eclipse-temurin*}"
+  err "running ITs on Maven ${version}"
+  local wrapper
+  wrapper="$(mktemp -d)"
+  mkdir -p "${wrapper}/.mvn/wrapper"
+  cp "${REPO_ROOT}/mvnw" "${wrapper}/mvnw"
+  printf 'distributionType=only-script\ndistributionUrl=%s\n' \
+    "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${version}/apache-maven-${version}-bin.zip" \
+    >"${wrapper}/.mvn/wrapper/maven-wrapper.properties"
+  "${wrapper}/mvnw" -B -ntp \
     -f "${REPO_ROOT}/jackson-transformer-maven-plugin/pom.xml" clean verify
+  rm -rf "${wrapper}"
 }
 
 main() {
