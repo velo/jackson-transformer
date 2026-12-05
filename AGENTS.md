@@ -125,8 +125,9 @@ The Gradle Plugin Portal verifies plugin ids under `com.marvinformatics` through
 `gradle-verification` TXT record on `marvinformatics.com`, whose DNS is on Cloudflare (name.com
 is only the registrar).
 
-Open item: `main` keeps the released `X.Y.Z-SNAPSHOT` after a release; the snapshot version is
-not bumped yet.
+`main` always stays on `1.0-SNAPSHOT`; nothing bumps it. A release takes its version from the tag,
+which must be a semantic version (`vX.Y.Z`, optionally `-prerelease`); the workflow rejects any
+other tag before it builds.
 
 ## Dependabot
 
