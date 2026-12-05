@@ -1,8 +1,8 @@
 #!/bin/bash
 #
-# Runs the Maven plugin and extension invoker ITs on the Maven version a
-# ci/maven-*/Dockerfile tag names, through the Maven wrapper, after the reactor
-# is installed with ./mvnw.
+# First, ./mvnw installs the reactor. Then the Maven wrapper runs the Maven
+# plugin and extension invoker integration tests, on the Maven version a
+# ci/maven-*/Dockerfile tag names.
 
 set -euo pipefail
 
@@ -24,33 +24,33 @@ Example:
 EOF
 }
 
-err() {
+log() {
   echo "$(basename "$0"): $*" >&2
 }
 
-run_its() {
+run_plugin_its_on_maven_of_dir() (
   local dockerfile="${REPO_ROOT}/$1/Dockerfile"
   local image
   image="$(sed -n 's/^FROM //p' "${dockerfile}")"
   if [[ -z "${image}" ]]; then
-    err "no FROM line in ${dockerfile}"
+    log "no FROM line in ${dockerfile}"
     return 2
   fi
-  local version="${image#*:}"
-  version="${version%%-eclipse-temurin*}"
-  err "running ITs on Maven ${version}"
-  local wrapper
-  wrapper="$(mktemp -d)"
-  mkdir -p "${wrapper}/.mvn/wrapper"
-  cp "${REPO_ROOT}/mvnw" "${wrapper}/mvnw"
+  local maven_version="${image#*:}"
+  maven_version="${maven_version%%-eclipse-temurin*}"
+  log "running ITs on Maven ${maven_version}"
+  local wrapper_dir
+  wrapper_dir="$(mktemp -d)"
+  trap 'rm -rf "${wrapper_dir}"' EXIT
+  mkdir -p "${wrapper_dir}/.mvn/wrapper"
+  cp "${REPO_ROOT}/mvnw" "${wrapper_dir}/mvnw"
   printf 'distributionType=only-script\ndistributionUrl=%s\n' \
-    "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${version}/apache-maven-${version}-bin.zip" \
-    >"${wrapper}/.mvn/wrapper/maven-wrapper.properties"
-  "${wrapper}/mvnw" -B -ntp \
+    "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/${maven_version}/apache-maven-${maven_version}-bin.zip" \
+    >"${wrapper_dir}/.mvn/wrapper/maven-wrapper.properties"
+  "${wrapper_dir}/mvnw" -B -ntp \
     -Dinvoker.localRepositoryPath="${HOME}/.m2/it-repository" \
     -f "${REPO_ROOT}/jackson-transformer-maven-plugin/pom.xml" clean verify
-  rm -rf "${wrapper}"
-}
+)
 
 main() {
   if [[ "${1:-}" == '-h' || "${1:-}" == '--help' ]]; then
@@ -63,7 +63,7 @@ main() {
   fi
   local dir
   for dir in "$@"; do
-    run_its "${dir%/}"
+    run_plugin_its_on_maven_of_dir "${dir%/}"
   done
 }
 

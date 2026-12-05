@@ -15,14 +15,14 @@ main() {
     exit 0
   fi
   if [[ "${1:-}" != 'collect' ]]; then
-    build
+    install_reactor_and_generate_javadoc
   fi
-  collect
+  copy_built_javadoc_into_docs_api
 }
 
-build() {
+install_reactor_and_generate_javadoc() {
   local mvnw="${REPO_ROOT}/mvnw"
-  local gradle_build="${REPO_ROOT}/jackson-transformer-gradle-plugin"
+  local gradle_plugin_dir="${REPO_ROOT}/jackson-transformer-gradle-plugin"
 
   "${mvnw}" -B -q -o -T 1C -f "${REPO_ROOT}/pom.xml" install \
     -DskipTests -Dinvoker.skip
@@ -30,18 +30,18 @@ build() {
     org.apache.maven.plugins:maven-javadoc-plugin:javadoc
   "${mvnw}" -B -q -o -f "${REPO_ROOT}/jackson-transformer-ant/pom.xml" \
     org.apache.maven.plugins:maven-javadoc-plugin:javadoc
-  "${gradle_build}/gradlew" -q -p "${gradle_build}" javadoc
+  "${gradle_plugin_dir}/gradlew" -q -p "${gradle_plugin_dir}" javadoc
 }
 
-collect() {
-  local gradle_build="${REPO_ROOT}/jackson-transformer-gradle-plugin"
-  local api="${REPO_ROOT}/docs/api"
-  mkdir -p "${api}"
+copy_built_javadoc_into_docs_api() {
+  local gradle_plugin_dir="${REPO_ROOT}/jackson-transformer-gradle-plugin"
+  local docs_api_dir="${REPO_ROOT}/docs/api"
+  mkdir -p "${docs_api_dir}"
   cp -r "${REPO_ROOT}/jackson-transformer-core/target/reports/apidocs" \
-    "${api}/core"
+    "${docs_api_dir}/core"
   cp -r "${REPO_ROOT}/jackson-transformer-ant/target/reports/apidocs" \
-    "${api}/ant"
-  cp -r "${gradle_build}/build/docs/javadoc" "${api}/gradle-plugin"
+    "${docs_api_dir}/ant"
+  cp -r "${gradle_plugin_dir}/build/docs/javadoc" "${docs_api_dir}/gradle-plugin"
 }
 
 main "$@"
