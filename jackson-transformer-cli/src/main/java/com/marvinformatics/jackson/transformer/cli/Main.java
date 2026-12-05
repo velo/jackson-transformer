@@ -1,9 +1,12 @@
 package com.marvinformatics.jackson.transformer.cli;
 
+import com.marvinformatics.jackson.transformer.BuildContext;
+import com.marvinformatics.jackson.transformer.BuildLog.Level;
+import com.marvinformatics.jackson.transformer.BuildToolFacade;
 import com.marvinformatics.jackson.transformer.Direction;
-import com.marvinformatics.jackson.transformer.DirectionDetector;
-import com.marvinformatics.jackson.transformer.DirectionDetector.DirectionDetectionException;
-import com.marvinformatics.jackson.transformer.JacksonTransformer;
+import com.marvinformatics.jackson.transformer.TargetedTransformation;
+import com.marvinformatics.jackson.transformer.TransformSettings;
+import com.marvinformatics.jackson.transformer.TransformationFailedException;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.UncheckedIOException;
@@ -72,33 +75,41 @@ public final class Main implements Callable<Integer> {
   @Override
   public Integer call() throws IOException {
     var out = spec.commandLine().getOut();
-    Direction direction;
-    try {
-      direction = to == null ? DirectionDetector.fromClasses(input) : Direction.of(to);
-    } catch (DirectionDetectionException e) {
-      spec.commandLine().getErr().println(e.getMessage());
-      return 2;
-    }
-    if (to == null) {
-      out.println("Detected target: " + direction.defaultClassifier());
-    }
-    var linkClasspath = classpath.isEmpty() ? bundled(direction) : classpath;
-    var result =
-        JacksonTransformer.builder(direction)
-            .classpath(linkClasspath)
+    var settings =
+        TransformSettings.builder()
+            .targetJackson(to)
             .excludes(excludes)
             .jackson2Defaults(jackson2Defaults)
-            .build()
-            .transform(input, output);
-    out.println(result.summary());
-    result.notes().forEach(n -> out.println("NOTE " + n));
-    out.println(result.report().format());
-    out.flush();
-    if (result.report().hasErrors() && !noFail) {
+            .failOnLinkError(!noFail)
+            .build();
+    var buildContext =
+        BuildContext.of("--no-fail", (level, message) -> out.println(toLinePrefix(level) + message))
+            .withDetectionClasses(input);
+    var err = spec.commandLine().getErr();
+    TargetedTransformation transformation;
+    try {
+      transformation =
+          new BuildToolFacade(settings, buildContext).resolveTransformTarget().orElseThrow();
+    } catch (TransformationFailedException e) {
+      err.println(e.getMessage());
+      return 2;
+    }
+    var direction = transformation.target().direction();
+    var linkClasspath = classpath.isEmpty() ? bundled(direction) : classpath;
+    try {
+      transformation.transform(input, output, linkClasspath);
+    } catch (TransformationFailedException e) {
+      out.flush();
+      err.println(e.getMessage());
       deleteOutput();
       return 1;
     }
+    out.flush();
     return 0;
+  }
+
+  private static String toLinePrefix(Level level) {
+    return level == Level.WARN ? "NOTE " : "";
   }
 
   private void deleteOutput() throws IOException {

@@ -65,4 +65,20 @@ class JacksonArtifactsTest {
             "tools.jackson.core:jackson-databind",
             "tools.jackson.dataformat:jackson-dataformat-yaml");
   }
+
+  @Test
+  void given_requestedModules_when_findTargetModule_then_replacedDroppedOrKept() {
+    assertThat(
+            JacksonArtifacts.findTargetModule(
+                Direction.TO_JACKSON_3,
+                "com.fasterxml.jackson.datatype",
+                "jackson-datatype-jsr310"))
+        .contains("tools.jackson.core:jackson-databind");
+    assertThat(
+            JacksonArtifacts.findTargetModule(
+                Direction.TO_JACKSON_2, "tools.jackson.core", "jackson-core"))
+        .contains("com.fasterxml.jackson.core:jackson-core");
+    assertThat(JacksonArtifacts.findTargetModule(Direction.TO_JACKSON_3, "com.google", "guava"))
+        .isEmpty();
+  }
 }

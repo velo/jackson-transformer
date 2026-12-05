@@ -42,9 +42,9 @@ jobs:
           path: ~/.m2/wrapper
           key: ${{ steps.setup.outputs.mvnw-key }}
 
-      # Surefire resolves its JUnit provider only when tests run, and the Gradle build reads the core from mavenLocal
+      # Surefire resolves its JUnit provider only when tests run
       - name: Install the reactor with its tests
-        if: steps.setup.outputs.maven-hit != 'true' || steps.setup.outputs.gradle-hit != 'true'
+        if: steps.setup.outputs.maven-hit != 'true'
         run: ./mvnw -B -T 1C install -Dinvoker.skip
 
       - name: Download the javadoc plugin for the core
@@ -128,9 +128,6 @@ jobs:
       - name: Setup build environment
         uses: ./.github/actions/setup-build
 
-      - name: Install the reactor
-        run: ./mvnw -B -o -T 1C install -DskipTests -Dinvoker.skip
-
       - name: Cache the Maven ${{ matrix.maven }} distribution and what it downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -142,6 +139,9 @@ jobs:
             !~/.m2/it-repository/com/marvinformatics/jackson
             !~/.m2/it-repository/com/example
           key: maven-its-${{ runner.os }}-${{ matrix.maven }}-${{ hashFiles(format('ci/maven-{0}/Dockerfile', matrix.maven), '**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+
+      - name: Install the reactor
+        run: ./mvnw -B -o -T 1C install -DskipTests -Dinvoker.skip
 
       - name: Run the invoker ITs on Maven ${{ matrix.maven }}
         run: scripts/maven-its.sh ci/maven-${{ matrix.maven }}
@@ -158,9 +158,6 @@ jobs:
         uses: ./.github/actions/setup-build
         with:
           gradle: 'true'
-
-      - name: Install the reactor
-        run: ./mvnw -B -o -T 1C install -DskipTests -Dinvoker.skip
 
       - name: Build Gradle plugin
         run: ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin --offline build

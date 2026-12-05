@@ -1,6 +1,9 @@
 package com.marvinformatics.jackson.transformer;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Properties;
 
 /// Which Jackson major version the transformed bytecode targets.
 public enum Direction {
@@ -38,6 +41,17 @@ public enum Direction {
 
   public String defaultClassifier() {
     return classifier;
+  }
+
+  public String readDefaultJacksonVersion() {
+    try (var versionsResource =
+        Direction.class.getResourceAsStream("jackson-versions.properties")) {
+      var versions = new Properties();
+      versions.load(versionsResource);
+      return versions.getProperty(classifier + ".version");
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   boolean isShared(String internalName) {

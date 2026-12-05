@@ -1,23 +1,17 @@
 package com.marvinformatics.jackson.transformer.maven;
 
-import com.marvinformatics.jackson.transformer.Direction;
-import com.marvinformatics.jackson.transformer.DirectionDetector;
+import com.marvinformatics.jackson.transformer.BuildContext;
+import com.marvinformatics.jackson.transformer.BuildLog.Level;
+import com.marvinformatics.jackson.transformer.BuildToolFacade;
+import com.marvinformatics.jackson.transformer.ClasspathEntry;
+import com.marvinformatics.jackson.transformer.ClasspathSwap;
 import com.marvinformatics.jackson.transformer.DirectionDetector.Coordinate;
-import com.marvinformatics.jackson.transformer.DirectionDetector.DirectionDetectionException;
-import com.marvinformatics.jackson.transformer.JacksonArtifacts;
-import com.marvinformatics.jackson.transformer.JacksonTransformer;
-import com.marvinformatics.jackson.transformer.TransformResult;
-import java.io.File;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.nio.file.Path;
+import com.marvinformatics.jackson.transformer.TargetJackson;
+import com.marvinformatics.jackson.transformer.TransformSettings;
+import com.marvinformatics.jackson.transformer.TransformationFailedException;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Properties;
-import java.util.Set;
 import javax.inject.Inject;
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.plugin.AbstractMojo;
@@ -31,6 +25,7 @@ import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.collection.CollectRequest;
 import org.eclipse.aether.graph.Dependency;
 import org.eclipse.aether.repository.RemoteRepository;
+import org.eclipse.aether.resolution.ArtifactResult;
 import org.eclipse.aether.resolution.DependencyRequest;
 import org.eclipse.aether.resolution.DependencyResolutionException;
 import org.eclipse.aether.util.artifact.JavaScopes;
@@ -59,7 +54,9 @@ abstract class AbstractJacksonMojo extends AbstractMojo {
   boolean jackson2Defaults;
 
   /** Fail the build when the link check finds an error. */
-  @Parameter(property = "jackson-transformer.failOnLinkError", defaultValue = "true")
+  @Parameter(
+      property = "jackson-transformer.failOnLinkError",
+      defaultValue = TransformSettings.DEFAULT_FAIL_ON_LINK_ERROR)
   boolean failOnLinkError;
 
   /** Skip this goal. */
@@ -84,156 +81,89 @@ abstract class AbstractJacksonMojo extends AbstractMojo {
 
   @Inject RepositorySystem repositorySystem;
 
-  private Direction direction;
-
-  /// The configured target, or the other major of the Jackson the project's non-test dependencies
-  /// use.
-  Direction direction() throws MojoFailureException {
-    if (direction == null) {
-      if (to != null && !to.isBlank()) {
-        direction = Direction.of(to);
-      } else {
-        var coordinates =
-            project.getArtifacts().stream()
-                .filter(a -> !Artifact.SCOPE_TEST.equals(a.getScope()))
-                .map(a -> new Coordinate(a.getGroupId(), a.getArtifactId(), a.getVersion()))
-                .toList();
-        try {
-          direction =
-              skipWithoutJackson
-                  ? DirectionDetector.findFromDependencies(coordinates).orElse(null)
-                  : DirectionDetector.fromDependencies(coordinates);
-        } catch (DirectionDetectionException e) {
-          throw new MojoFailureException(e.getMessage(), e);
-        }
-        if (direction == null) {
-          return null;
-        }
-        getLog().info("Detected target: " + direction.defaultClassifier());
-      }
-    }
-    return direction;
-  }
-
-  /// True when the extension bound this goal to a project without Jackson.
-  boolean noJackson() throws MojoFailureException {
-    if (direction() == null) {
-      getLog().info("No jackson-core or jackson-databind dependency; skipping");
-      return true;
-    }
-    return false;
-  }
-
-  String targetVersion() throws MojoFailureException {
-    if (jacksonVersion != null && !jacksonVersion.isBlank()) {
-      return jacksonVersion;
-    }
-    try (var in = getClass().getResourceAsStream("defaults.properties")) {
-      var defaults = new Properties();
-      defaults.load(in);
-      return defaults.getProperty(
-          direction() == Direction.TO_JACKSON_3 ? "jackson3.version" : "jackson2.version");
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
+  @Override
+  public final void execute() throws MojoExecutionException, MojoFailureException {
+    try {
+      executeGoal();
+    } catch (TransformationFailedException e) {
+      throw new MojoFailureException(e.getMessage(), e);
     }
   }
 
-  /// The given dependencies with each source-major Jackson artifact swapped for its counterpart.
-  List<Path> swappedClasspath(Collection<Artifact> artifacts)
-      throws MojoExecutionException, MojoFailureException {
-    return targetClasspath(artifacts, false);
+  abstract void executeGoal() throws MojoExecutionException, MojoFailureException;
+
+  BuildToolFacade createBuildToolFacade(TransformSettings.Builder goalSettingsBuilder) {
+    var dependencies =
+        project.getArtifacts().stream()
+            .filter(a -> !Artifact.SCOPE_TEST.equals(a.getScope()))
+            .map(AbstractJacksonMojo::toCoordinate)
+            .toList();
+    var buildContext =
+        BuildContext.of("failOnLinkError=false", this::log)
+            .withDependencies(dependencies)
+            .withLogRelativeDirectory(project.getBasedir().toPath());
+    return new BuildToolFacade(
+        goalSettingsBuilder
+            .targetJackson(to)
+            .targetJacksonVersion(jacksonVersion)
+            .excludes(excludes)
+            .jackson2Defaults(jackson2Defaults)
+            .failOnLinkError(failOnLinkError)
+            .skipAll(skip)
+            .skipWithoutJackson(skipWithoutJackson)
+            .build(),
+        buildContext);
   }
 
-  /// The target-major counterparts ahead of the given dependencies, which keep their source-major
-  /// Jackson for test libraries that still need it.
-  List<Path> combineTargetAndSourceClasspaths(Collection<Artifact> artifacts)
-      throws MojoExecutionException, MojoFailureException {
-    return targetClasspath(artifacts, true);
+  ClasspathSwap createClasspathSwap(TargetJackson target, Collection<Artifact> artifacts) {
+    var projectEntries =
+        artifacts.stream()
+            .map(
+                a ->
+                    ClasspathEntry.of(
+                        toCoordinate(a), a.getFile() == null ? null : a.getFile().toPath()))
+            .toList();
+    return new ClasspathSwap(target.direction(), projectEntries);
   }
 
-  private List<Path> targetClasspath(Collection<Artifact> artifacts, boolean keepSource)
-      throws MojoExecutionException, MojoFailureException {
-    var counterparts =
-        JacksonArtifacts.counterparts(
-            direction(),
-            artifacts.stream()
-                .map(a -> new Coordinate(a.getGroupId(), a.getArtifactId(), a.getVersion()))
-                .toList());
-    var kept = new ArrayList<Artifact>();
-    for (var artifact : artifacts) {
-      var swap =
-          JacksonArtifacts.swap(direction(), artifact.getGroupId(), artifact.getArtifactId());
-      if ((keepSource || swap instanceof JacksonArtifacts.Swap.Keep)
-          && artifact.getFile() != null) {
-        kept.add(artifact);
-      }
-    }
-    var version = targetVersion();
-    var resolved = resolve(counterparts.stream().map(ga -> ga + ":" + version).toList());
-    var byKey = new LinkedHashMap<String, Path>();
-    resolved.forEach(byKey::putIfAbsent);
-    kept.forEach(
-        a -> byKey.putIfAbsent(a.getGroupId() + ":" + a.getArtifactId(), a.getFile().toPath()));
-    return List.copyOf(byKey.values());
+  List<ClasspathEntry> resolveTargetJacksonEntries(ClasspathSwap swap, TargetJackson target)
+      throws MojoExecutionException {
+    return resolve(
+        swap.targetModules().stream().map(m -> m + ":" + target.jacksonVersion()).toList());
   }
 
-  /// Resolves `groupId:artifactId:version` coordinates with their runtime dependencies, keyed by
-  /// `groupId:artifactId`.
-  LinkedHashMap<String, Path> resolve(List<String> coordinates) throws MojoExecutionException {
+  List<ClasspathEntry> resolve(List<String> coordinates) throws MojoExecutionException {
     var collect = new CollectRequest();
     collect.setRepositories(remoteRepositories);
     for (var coordinate : coordinates) {
       collect.addDependency(new Dependency(new DefaultArtifact(coordinate), JavaScopes.RUNTIME));
     }
     try {
-      var result =
-          repositorySystem.resolveDependencies(
-              repositorySession, new DependencyRequest(collect, null));
-      var paths = new LinkedHashMap<String, Path>();
-      for (var artifactResult : result.getArtifactResults()) {
-        var artifact = artifactResult.getArtifact();
-        paths.put(
-            artifact.getGroupId() + ":" + artifact.getArtifactId(), artifact.getFile().toPath());
-      }
-      return paths;
+      return repositorySystem
+          .resolveDependencies(repositorySession, new DependencyRequest(collect, null))
+          .getArtifactResults()
+          .stream()
+          .map(ArtifactResult::getArtifact)
+          .map(
+              a ->
+                  ClasspathEntry.of(
+                      new Coordinate(a.getGroupId(), a.getArtifactId(), a.getVersion()),
+                      a.getFile().toPath()))
+          .toList();
     } catch (DependencyResolutionException e) {
       throw new MojoExecutionException("Cannot resolve " + coordinates, e);
     }
   }
 
-  TransformResult transform(Path input, Path output, List<Path> classpath)
-      throws MojoFailureException {
-    var result =
-        JacksonTransformer.builder(direction())
-            .classpath(classpath)
-            .excludes(excludes)
-            .jackson2Defaults(jackson2Defaults)
-            .build()
-            .transform(input, output);
-    getLog().info(result.summary() + ": " + project.getBasedir().toPath().relativize(input));
-    result.notes().forEach(n -> getLog().warn(n));
-    var report = result.report();
-    if (report.hasErrors()) {
-      report.format().lines().forEach(l -> getLog().error(l));
-      if (failOnLinkError) {
-        throw new MojoFailureException(
-            "Link check failed with "
-                + report.errors().size()
-                + " error(s); fix them, add excludes, or set failOnLinkError=false");
-      }
-    } else {
-      report.format().lines().forEach(l -> getLog().info(l));
+  private static Coordinate toCoordinate(Artifact artifact) {
+    return new Coordinate(artifact.getGroupId(), artifact.getArtifactId(), artifact.getVersion());
+  }
+
+  private void log(Level level, String message) {
+    switch (level) {
+      case WARN -> getLog().warn(message);
+      case ERROR -> getLog().error(message);
+      default -> getLog().info(message);
     }
-    return result;
-  }
-
-  static Set<String> paths(Collection<Path> paths) {
-    var result = new LinkedHashSet<String>();
-    paths.forEach(p -> result.add(p.toString()));
-    return result;
-  }
-
-  static String joined(Collection<Path> paths) {
-    return String.join(File.pathSeparator, paths(paths));
   }
 }

@@ -1,7 +1,7 @@
 package com.marvinformatics.jackson.transformer.ant;
 
+import com.marvinformatics.jackson.transformer.ClasspathSwap;
 import java.io.File;
-import org.apache.tools.ant.BuildException;
 
 /// Writes the other Jackson major's variant of a jar or class directory.
 public class TransformTask extends AbstractJacksonTask {
@@ -18,10 +18,15 @@ public class TransformTask extends AbstractJacksonTask {
   }
 
   @Override
-  public void execute() {
+  void executeTask() {
     if (input == null || output == null) {
-      throw new BuildException("input and output are required", getLocation());
+      throw createBuildException("input and output are required");
     }
-    transform(input, output, swappedClasspath(direction(input)));
+    var transformation = createBuildToolFacade(input).resolveTransformTarget().orElseThrow();
+    var target = transformation.target();
+    var linkClasspath =
+        new ClasspathSwap(target.direction(), readProjectClasspath())
+            .swapJacksonOnClasspath(requireTargetClasspathEntries(target));
+    transformation.transform(input.toPath(), output.toPath(), linkClasspath);
   }
 }

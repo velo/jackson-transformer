@@ -4,14 +4,11 @@ import com.marvinformatics.jackson.transformer.Direction;
 import com.marvinformatics.jackson.transformer.DirectionDetector;
 import com.marvinformatics.jackson.transformer.DirectionDetector.Coordinate;
 import com.marvinformatics.jackson.transformer.JacksonArtifacts;
-import com.marvinformatics.jackson.transformer.JacksonArtifacts.Swap;
-import java.io.IOException;
-import java.io.UncheckedIOException;
+import com.marvinformatics.jackson.transformer.TransformSettings;
 import java.util.ArrayDeque;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Properties;
 import java.util.Set;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
@@ -47,11 +44,14 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
             project
                 .getProviders()
                 .gradleProperty("jackson-transformer.excludes")
-                .map(value -> List.of(value.split(",")))
+                .map(TransformSettings::splitCommaSeparatedNonBlank)
                 .orElse(List.of()));
-    extension.getJackson2Defaults().convention(false);
-    extension.getFailOnLinkError().convention(true);
-    extension.getJacksonVersion().convention(extension.getTo().map(JacksonTransformerPlugin::defaultVersion));
+    var defaults = TransformSettings.createWithDefaults();
+    extension.getJackson2Defaults().convention(defaults.jackson2Defaults());
+    extension.getFailOnLinkError().convention(defaults.failOnLinkError());
+    extension
+        .getJacksonVersion()
+        .convention(extension.getTo().map(to -> Direction.of(to).readDefaultJacksonVersion()));
     extension
         .getClassifier()
         .convention(extension.getTo().map(to -> Direction.of(to).defaultClassifier()));
@@ -194,14 +194,14 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
               if (!(substitution.getRequested() instanceof ModuleComponentSelector requested)) {
                 return;
               }
-              var direction = Direction.of(extension.getTo().get());
-              var swap = JacksonArtifacts.swap(direction, requested.getGroup(), requested.getModule());
-              var version = extension.getJacksonVersion().get();
-              if (swap instanceof Swap.Replace replace) {
-                substitution.useTarget(replace.groupId() + ":" + replace.artifactId() + ":" + version);
-              } else if (swap instanceof Swap.Drop) {
-                substitution.useTarget(JacksonArtifacts.databind(direction) + ":" + version);
-              }
+              JacksonArtifacts.findTargetModule(
+                      Direction.of(extension.getTo().get()),
+                      requested.getGroup(),
+                      requested.getModule())
+                  .ifPresent(
+                      module ->
+                          substitution.useTarget(
+                              module + ":" + extension.getJacksonVersion().get()));
             });
     return configuration;
   }
@@ -261,16 +261,5 @@ public class JacksonTransformerPlugin implements Plugin<Project> {
       }
     }
     return modules;
-  }
-
-  static String defaultVersion(String to) {
-    try (var in = JacksonTransformerPlugin.class.getResourceAsStream("defaults.properties")) {
-      var defaults = new Properties();
-      defaults.load(in);
-      return defaults.getProperty(
-          Direction.of(to) == Direction.TO_JACKSON_3 ? "jackson3.version" : "jackson2.version");
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
-    }
   }
 }

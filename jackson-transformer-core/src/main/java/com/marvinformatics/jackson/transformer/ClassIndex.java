@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.zip.ZipFile;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
@@ -180,22 +181,20 @@ final class ClassIndex implements AutoCloseable {
     return seen;
   }
 
-  /// Resolves a method the way the JVM does: superclass chain first, then superinterfaces.
   Lookup<Member> resolveMethod(String owner, String name, String descriptor) {
-    var unknown = new String[1];
-    for (var type : hierarchy(owner, unknown)) {
-      var hit = find(type).flatMap(i -> i.method(name, descriptor));
-      if (hit.isPresent()) {
-        return Lookup.found(hit.get());
-      }
-    }
-    return unknown[0] == null ? Lookup.missing() : Lookup.unknown(unknown[0]);
+    return resolveMember(owner, i -> i.method(name, descriptor));
   }
 
   Lookup<Member> resolveField(String owner, String name, String descriptor) {
+    return resolveMember(owner, i -> i.field(name, descriptor));
+  }
+
+  /// Resolves a member the way the JVM does: superclass chain first, then superinterfaces.
+  private Lookup<Member> resolveMember(
+      String owner, Function<ClassInfo, Optional<Member>> findDeclaredMember) {
     var unknown = new String[1];
     for (var type : hierarchy(owner, unknown)) {
-      var hit = find(type).flatMap(i -> i.field(name, descriptor));
+      var hit = find(type).flatMap(findDeclaredMember);
       if (hit.isPresent()) {
         return Lookup.found(hit.get());
       }

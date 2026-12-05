@@ -4,6 +4,7 @@ import com.marvinformatics.jackson.transformer.DirectionDetector.Coordinate;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /// Maps a Jackson artifact of the source major to its counterpart in the target major.
@@ -63,6 +64,15 @@ public final class JacksonArtifacts {
       }
     }
     return counterparts;
+  }
+
+  public static Optional<String> findTargetModule(
+      Direction direction, String groupId, String artifactId) {
+    var swap = swap(direction, groupId, artifactId);
+    if (swap instanceof Swap.Replace replace) {
+      return Optional.of(replace.groupId() + ":" + replace.artifactId());
+    }
+    return swap instanceof Swap.Drop ? Optional.of(databind(direction)) : Optional.empty();
   }
 
   /// The target `jackson-databind`, which the link check always needs.

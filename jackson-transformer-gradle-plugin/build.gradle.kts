@@ -6,18 +6,16 @@ plugins {
 val parentPom = file("../pom.xml").readText()
 val mavenVersion = Regex("<artifactId>jackson-transformer-parent</artifactId>\\s*<version>([^<]+)</version>")
     .find(parentPom)!!.groupValues[1]
-val coreVersion = providers.gradleProperty("coreVersion").getOrElse(mavenVersion)
 val jackson3Version = Regex("<jackson3.version>([^<]+)</jackson3.version>").find(parentPom)!!.groupValues[1]
 val jackson2Version = Regex("<jackson2.version>([^<]+)</jackson2.version>").find(parentPom)!!.groupValues[1]
+val asmVersion = Regex("<asm.version>([^<]+)</asm.version>").find(parentPom)!!.groupValues[1]
+val coreSourceRoot = file("../jackson-transformer-core/src/main")
 
 if (version == Project.DEFAULT_VERSION) {
     version = mavenVersion
 }
 
 repositories {
-    mavenLocal {
-        content { includeGroup("com.marvinformatics.jackson") }
-    }
     mavenCentral()
 }
 
@@ -26,20 +24,24 @@ java {
 }
 
 dependencies {
-    implementation("com.marvinformatics.jackson:jackson-transformer-core:$coreVersion")
+    listOf("asm", "asm-commons", "asm-tree", "asm-analysis").forEach { implementation("org.ow2.asm:$it:$asmVersion") }
 }
 
-val generateDefaults by tasks.registering(WriteProperties::class) {
-    destinationFile = layout.buildDirectory.file("generated/defaults/com/marvinformatics/jackson/transformer/gradle/defaults.properties")
-    property("jackson3.version", jackson3Version)
-    property("jackson2.version", jackson2Version)
+val coreFilteredResources = tasks.register<Sync>("coreFilteredResources") {
+    from(coreSourceRoot.resolve("filtered-resources"))
+    into(layout.buildDirectory.dir("generated/core-resources"))
+    inputs.property("versions", jackson3Version + jackson2Version)
+    filter { it.replace("\${jackson3.version}", jackson3Version).replace("\${jackson2.version}", jackson2Version) }
 }
 
 sourceSets.main {
-    resources.srcDir(generateDefaults.map { layout.buildDirectory.dir("generated/defaults") })
+    java.srcDir(coreSourceRoot.resolve("java"))
+    resources.srcDir(coreSourceRoot.resolve("resources"))
+    resources.srcDir(coreFilteredResources)
 }
 
 tasks.javadoc {
+    include("com/marvinformatics/jackson/transformer/gradle/**")
     javadocTool = javaToolchains.javadocToolFor { languageVersion = JavaLanguageVersion.of(25) }
     (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:all,-missing", "-quiet")
 }
