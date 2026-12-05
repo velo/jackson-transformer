@@ -1,15 +1,16 @@
 package com.marvinformatics.jackson.transformer.ant;
 
-import com.marvinformatics.jackson.transformer.Direction;
-import com.marvinformatics.jackson.transformer.DirectionDetector;
-import com.marvinformatics.jackson.transformer.DirectionDetector.DirectionDetectionException;
-import com.marvinformatics.jackson.transformer.JacksonArtifacts;
-import com.marvinformatics.jackson.transformer.JacksonArtifacts.Swap;
-import com.marvinformatics.jackson.transformer.JacksonTransformer;
+import com.marvinformatics.jackson.transformer.BuildContext;
+import com.marvinformatics.jackson.transformer.BuildLog.Level;
+import com.marvinformatics.jackson.transformer.ClasspathEntry;
+import com.marvinformatics.jackson.transformer.JacksonTransformation;
+import com.marvinformatics.jackson.transformer.JacksonTransformation.Goal;
+import com.marvinformatics.jackson.transformer.Target;
+import com.marvinformatics.jackson.transformer.TransformSettings;
 import java.io.File;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import org.apache.tools.ant.BuildException;
 import org.apache.tools.ant.Project;
 import org.apache.tools.ant.Task;
@@ -18,17 +19,14 @@ import org.apache.tools.ant.types.Reference;
 
 abstract class AbstractJacksonTask extends Task {
 
-  private String to;
+  final TransformSettings.Builder settings = TransformSettings.builder();
   private Path classpath;
   private Path targetClasspath;
-  private String excludes = "";
-  private boolean jackson2Defaults;
-  private boolean failOnLinkError = true;
-  private Direction direction;
+  JacksonTransformation transformation;
 
   /// Target Jackson major, `3` or `2`; detected when unset.
   public void setTo(String to) {
-    this.to = to;
+    settings.to(to);
   }
 
   /// The project's own classpath: it decides the direction, and its non-Jackson jars back the link
@@ -58,95 +56,60 @@ abstract class AbstractJacksonTask extends Task {
 
   /// Comma-separated class name globs whose link errors only warn.
   public void setExcludes(String excludes) {
-    this.excludes = excludes;
+    settings.excludes(TransformSettings.split(excludes));
   }
 
   public void setJackson2Defaults(boolean jackson2Defaults) {
-    this.jackson2Defaults = jackson2Defaults;
+    settings.jackson2Defaults(jackson2Defaults);
   }
 
   public void setFailOnLinkError(boolean failOnLinkError) {
-    this.failOnLinkError = failOnLinkError;
+    settings.failOnLinkError(failOnLinkError);
   }
 
-  /// The configured target, else the other major of the classpath's Jackson, else of the classes'.
-  Direction direction(File classes) {
-    if (direction == null) {
-      try {
-        direction =
-            to != null && !to.isBlank()
-                ? Direction.of(to)
-                : DirectionDetector.findFromDependencies(
-                        DirectionDetector.dependenciesOf(
-                            files(classpath).stream().map(File::toPath).toList()))
-                    .orElseGet(() -> DirectionDetector.fromClasses(classes.toPath()));
-      } catch (DirectionDetectionException e) {
-        throw new BuildException(e.getMessage(), e, getLocation());
-      }
-      log("Detected target: " + direction.defaultClassifier());
-    }
-    return direction;
+  Optional<Target> target(Goal goal, File classes, File testClasses) {
+    var context =
+        BuildContext.of("failonlinkerror=\"false\"", this::log)
+            .withDependencies(
+                entries(classpath).stream().flatMap(e -> e.coordinates().stream()).toList())
+            .withDetectionClasses(classes.toPath())
+            .withTestClasses(testClasses == null ? null : testClasses.toPath())
+            .withBaseDirectory(getProject().getBaseDir().toPath());
+    transformation = new JacksonTransformation(settings.build(), context);
+    return transformation.target(goal).orThrow(this::failure);
   }
 
-  /// The target classpath followed by the whole classpath: both majors stay, since other
-  /// libraries on a test classpath may still need the source one.
-  List<File> combineTargetAndSourceClasspaths(Direction direction) {
-    requireTargetClasspath(direction);
-    var combinedClasspath = new ArrayList<>(files(targetClasspath));
-    combinedClasspath.addAll(files(classpath));
-    return combinedClasspath;
+  List<ClasspathEntry> projectEntries() {
+    return entries(classpath);
   }
 
-  private void requireTargetClasspath(Direction direction) {
+  List<ClasspathEntry> targets(Target target) {
     if (targetClasspath == null) {
-      throw new BuildException(
+      throw failure(
           "Set targetclasspath to the "
-              + direction.defaultClassifier()
-              + " jars (jackson-databind and the modules you use), e.g. from ivy:cachepath",
-          getLocation());
+              + target.direction().defaultClassifier()
+              + " jars (jackson-databind and the modules you use), e.g. from ivy:cachepath");
     }
+    return entries(targetClasspath);
   }
 
-  /// The classpath with its Jackson jars replaced by the target classpath.
-  List<File> swappedClasspath(Direction direction) {
-    requireTargetClasspath(direction);
-    var result = new ArrayList<File>();
-    for (var file : files(classpath)) {
-      var swapped =
-          DirectionDetector.coordinatesOf(file.toPath()).stream()
-              .map(c -> JacksonArtifacts.swap(direction, c.groupId(), c.artifactId()))
-              .anyMatch(swap -> !(swap instanceof Swap.Keep));
-      if (!swapped) {
-        result.add(file);
-      }
-    }
-    result.addAll(files(targetClasspath));
-    return result;
+  BuildException failure(String message) {
+    return new BuildException(message, getLocation());
   }
 
-  void transform(File input, File output, List<File> linkClasspath) {
-    var result =
-        JacksonTransformer.builder(direction(input))
-            .classpath(linkClasspath.stream().map(File::toPath).toList())
-            .excludes(List.of(excludes.split(",")))
-            .jackson2Defaults(jackson2Defaults)
-            .build()
-            .transform(input.toPath(), output.toPath());
-    log(result.summary() + ": " + input);
-    result.notes().forEach(n -> log(n, Project.MSG_WARN));
-    var report = result.report();
-    var level = report.hasErrors() ? Project.MSG_ERR : Project.MSG_INFO;
-    report.format().lines().forEach(l -> log(l, level));
-    if (report.hasErrors() && failOnLinkError) {
-      throw new BuildException(
-          "Link check failed with "
-              + report.errors().size()
-              + " error(s); fix them, add excludes, or set failonlinkerror=\"false\"",
-          getLocation());
-    }
+  private void log(Level level, String message) {
+    log(
+        message,
+        switch (level) {
+          case WARN -> Project.MSG_WARN;
+          case ERROR -> Project.MSG_ERR;
+          default -> Project.MSG_INFO;
+        });
   }
 
-  static List<File> files(Path path) {
-    return path == null ? List.of() : Arrays.stream(path.list()).map(File::new).toList();
+  private static List<ClasspathEntry> entries(Path path) {
+    return path == null
+        ? List.of()
+        : Arrays.stream(path.list()).map(f -> ClasspathEntry.read(new File(f).toPath())).toList();
   }
 }

@@ -48,3 +48,21 @@ comma-separated list. For example, you can run `./gradlew build
 using your Jackson keeps working. You can filter tests out of it just like any other `Test` task.
 
 The [javadoc](reference/api.md) documents the extension and the task types.
+
+## ASM version
+
+The plugin depends on ASM like any library, without shading or relocating it. When another
+plugin on the build classpath needs a different ASM, constrain it where the plugin is loaded,
+in `settings.gradle.kts` for the settings plugin or the root `build.gradle.kts` otherwise:
+
+```kotlin
+buildscript {
+    dependencies {
+        constraints {
+            listOf("asm", "asm-commons", "asm-tree", "asm-analysis").forEach {
+                classpath("org.ow2.asm:$it") { version { strictly("9.9") } }
+            }
+        }
+    }
+}
+```

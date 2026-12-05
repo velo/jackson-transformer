@@ -1,5 +1,7 @@
 package com.marvinformatics.jackson.transformer.maven;
 
+import com.marvinformatics.jackson.transformer.JacksonTransformation.Goal;
+import com.marvinformatics.jackson.transformer.TransformSettings;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import javax.inject.Inject;
@@ -27,11 +29,8 @@ public class TransformMojo extends AbstractJacksonMojo {
 
   @Override
   public void execute() throws MojoExecutionException, MojoFailureException {
-    if (skip) {
-      getLog().info("Skipping Jackson transformation");
-      return;
-    }
-    if (noJackson()) {
+    var target = target(Goal.TRANSFORM, TransformSettings.builder().classifier(classifier));
+    if (target.isEmpty()) {
       return;
     }
     var main = project.getArtifact().getFile();
@@ -39,14 +38,15 @@ public class TransformMojo extends AbstractJacksonMojo {
       throw new MojoExecutionException(
           "No main jar to transform; bind the transform goal after the package phase's jar");
     }
-    var effectiveClassifier = classifier == null ? direction().defaultClassifier() : classifier;
     var output =
         Path.of(project.getBuild().getDirectory())
-            .resolve(project.getBuild().getFinalName() + "-" + effectiveClassifier + ".jar");
-    var classpath = swappedClasspath(project.getArtifacts());
-    transform(main.toPath(), output, classpath);
+            .resolve(project.getBuild().getFinalName() + "-" + target.get().classifier() + ".jar");
+    var classpath = swappedClasspath(target.get(), project.getArtifacts());
+    transformation
+        .transform(target.get().direction(), main.toPath(), output, classpath)
+        .orThrow(MojoFailureException::new);
     if (Files.isRegularFile(output)) {
-      projectHelper.attachArtifact(project, "jar", effectiveClassifier, output.toFile());
+      projectHelper.attachArtifact(project, "jar", target.get().classifier(), output.toFile());
     }
   }
 }

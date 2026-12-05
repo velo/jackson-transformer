@@ -15,7 +15,8 @@ read as empty under Jackson 3 without showing any errors.
 
 - `jackson-transformer-core`: the engine (`JacksonTransformer`), the mapping table
   `src/main/resources/com/marvinformatics/jackson/transformer/jackson-2-3.mappings`, the call-site
-  rewriter and the link checker.
+  rewriter, the link checker, and the orchestration every integration shares
+  (`JacksonTransformation`, fed a `TransformSettings` and a `BuildContext`).
 - `jackson-transformer-cli`: shaded executable jar (picocli); bundles Jackson 2 and 3 core,
   databind and annotations as the default link-check classpath.
 - `jackson-transformer-junit-runner`: tiny JUnit Platform launcher main the Maven `test` goal forks.
@@ -36,8 +37,9 @@ read as empty under Jackson 3 without showing any errors.
   2. It makes sure the link check reports exactly the unsupported call.
 
   Neither module is installed or published.
-- `jackson-transformer-gradle-plugin`: separate Gradle build (Kotlin DSL) that consumes the core
-  from `mavenLocal`; project plugin `com.marvinformatics.jackson-transformer` and settings plugin
+- `jackson-transformer-gradle-plugin`: separate Gradle build (Kotlin DSL) that compiles the core's
+  sources into the plugin jar, so the published plugin depends on ASM only; project plugin
+  `com.marvinformatics.jackson-transformer` and settings plugin
   `com.marvinformatics.jackson-transformer.settings`; TestKit tests in `src/functionalTest`.
 - `docs/` + `mkdocs.yml`: MkDocs Material site, versioned with `mike`. `docs/hooks/maven_reference.py`
   renders the goal reference from the built `plugin.xml`; CI copies javadoc into `docs/api/`
@@ -65,8 +67,8 @@ docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD":/work -w /work pyt
   sh -c 'pip install -q --user -r docs/requirements.txt && python -m mkdocs build --strict --site-dir target/site'
 ```
 
-The Gradle build needs `./mvnw install` first; it reads its version and the default Jackson
-versions from the root `pom.xml`.
+The Gradle build needs no Maven install; it reads its version and the Jackson and ASM versions
+from the root `pom.xml`.
 
 CI (`.github/workflows/build.yml`): The `warm-up` job fills four caches.
 `.github/actions/setup-build` restores them in every job. These caches are for the Maven and Gradle
@@ -98,6 +100,14 @@ Every Maven or Gradle call is its own step. This makes it easy to see which call
   rule against the real Jackson 2 and 3 jars; extend the test classpath when adding a dataformat.
 - A behaviour the transformer cannot express must surface through the link check, never be
   silently skipped.
+- Core orchestrates, integrations adapt: every decision two integrations would share (direction,
+  skips, defaults, classifier, classpath swap, link-check verdict and message, the forked test
+  command) lives in `JacksonTransformation` and returns an `Outcome`. An integration reads its
+  options into `TransformSettings`, resolves what its tool resolves into a `BuildContext`, and acts
+  on the outcome (attach, fail, fork). Defaults live only in `TransformSettings`.
+- No shading or relocation in the Maven plugin, Gradle plugin or Ant tasks: ASM and the core's
+  other dependencies stay ordinary dependencies, and a clash is fixed by overriding them (see the
+  "ASM version" sections in the docs). Only the CLI's executable jar is shaded, without relocation.
 - Convention over configuration: the direction comes from `DirectionDetector`, by the major
   version of the resolved `jackson-core`/`jackson-databind` (plugins, Ant) or the input's class
   references (CLI, Ant fallback); every setting is an override. Both majors fail with a message

@@ -1,5 +1,6 @@
 package com.marvinformatics.jackson.transformer;
 
+import com.marvinformatics.jackson.transformer.ClassIndex.Lookup;
 import com.marvinformatics.jackson.transformer.LinkProblem.Kind;
 import com.marvinformatics.jackson.transformer.LinkProblem.Severity;
 import java.util.ArrayList;
@@ -161,15 +162,8 @@ final class LinkChecker {
       }
       return;
     }
-    var lookup = index.resolveMethod(owner, name, descriptor);
-    if (lookup.isUnknown()) {
-      sink.add(
-          Severity.WARNING,
-          Kind.UNVERIFIABLE,
-          reference + " (" + lookup.unknownClass().replace('/', '.') + ")");
-    } else if (!lookup.isFound() && index.exists(owner)) {
-      sink.add(Severity.ERROR, Kind.MISSING_METHOD, reference);
-    }
+    report(
+        index.resolveMethod(owner, name, descriptor), owner, reference, Kind.MISSING_METHOD, sink);
   }
 
   private void checkField(String owner, String name, String descriptor, Sink sink) {
@@ -177,14 +171,17 @@ final class LinkChecker {
       return;
     }
     var reference = owner.replace('/', '.') + "." + name + ":" + descriptor;
-    var lookup = index.resolveField(owner, name, descriptor);
+    report(index.resolveField(owner, name, descriptor), owner, reference, Kind.MISSING_FIELD, sink);
+  }
+
+  private void report(Lookup<?> lookup, String owner, String reference, Kind missing, Sink sink) {
     if (lookup.isUnknown()) {
       sink.add(
           Severity.WARNING,
           Kind.UNVERIFIABLE,
           reference + " (" + lookup.unknownClass().replace('/', '.') + ")");
     } else if (!lookup.isFound() && index.exists(owner)) {
-      sink.add(Severity.ERROR, Kind.MISSING_FIELD, reference);
+      sink.add(Severity.ERROR, missing, reference);
     }
   }
 

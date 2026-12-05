@@ -1,9 +1,11 @@
 package com.marvinformatics.jackson.transformer.maven;
 
+import com.marvinformatics.jackson.transformer.ClasspathEntry;
+import com.marvinformatics.jackson.transformer.JacksonTransformation.Goal;
+import com.marvinformatics.jackson.transformer.TransformSettings;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,8 +28,6 @@ public class TestMojo extends AbstractJacksonMojo {
 
   private static final String RUNNER =
       "com.marvinformatics.jackson:jackson-transformer-junit-runner";
-  private static final String RUNNER_MAIN =
-      "com.marvinformatics.jackson.transformer.junit.TransformedTestRunner";
 
   /** Skip tests, like Surefire. */
   @Parameter(property = "skipTests", defaultValue = "false")
@@ -68,42 +68,28 @@ public class TestMojo extends AbstractJacksonMojo {
 
   @Override
   public void execute() throws MojoExecutionException, MojoFailureException {
-    if (skip || skipTests || skipTestCompilation || skipTransformedTests) {
-      getLog().info("Skipping tests against transformed classes");
-      return;
-    }
-    if (noJackson()) {
+    var settings =
+        TransformSettings.builder()
+            .skipTests(skipTests || skipTestCompilation || skipTransformedTests)
+            .includes(includes)
+            .testExcludes(testExcludes)
+            .argLine(argLine);
+    var target = target(Goal.TEST, settings);
+    if (target.isEmpty()) {
       return;
     }
     var build = project.getBuild();
-    var classes = Path.of(build.getOutputDirectory());
-    var testClasses = Path.of(build.getTestOutputDirectory());
-    if (!Files.isDirectory(testClasses)) {
-      getLog().info("No test classes to run");
-      return;
+    var work = target.get().workDirectory(Path.of(build.getDirectory()));
+    var dependencies = combineTargetAndSourceClasspaths(target.get(), project.getArtifacts());
+    var runner = new ArrayList<>(launcher(dependencies));
+    runner.add(pluginArtifact().getFile().toPath());
+    var plan =
+        transformation
+            .test(target.get(), Path.of(build.getOutputDirectory()), work, dependencies, runner)
+            .orThrow(MojoFailureException::new);
+    if (plan.isPresent()) {
+      run(plan.get().command(work.resolve("java.args")));
     }
-    var work =
-        Path.of(build.getDirectory())
-            .resolve("jackson-transformer")
-            .resolve(direction().defaultClassifier());
-    var transformedClasses = work.resolve("classes");
-    var transformedTestClasses = work.resolve("test-classes");
-    var dependencies = combineTargetAndSourceClasspaths(project.getArtifacts());
-    if (Files.isDirectory(classes)) {
-      transform(classes, transformedClasses, dependencies);
-    }
-    var testLinkClasspath = new ArrayList<Path>();
-    testLinkClasspath.add(transformedClasses);
-    testLinkClasspath.addAll(dependencies);
-    transform(testClasses, transformedTestClasses, testLinkClasspath);
-
-    var classpath = new ArrayList<Path>();
-    classpath.add(transformedTestClasses);
-    classpath.add(transformedClasses);
-    classpath.addAll(dependencies);
-    classpath.addAll(launcher(dependencies));
-    classpath.add(pluginArtifact(RUNNER).getFile().toPath());
-    run(work, classpath, transformedTestClasses);
   }
 
   private List<Path> launcher(List<Path> dependencies) throws MojoExecutionException {
@@ -116,38 +102,23 @@ public class TestMojo extends AbstractJacksonMojo {
                 () ->
                     new MojoExecutionException(
                         "The test goal needs JUnit Platform tests (junit-platform-engine)"));
-    var resolved =
-        resolve(List.of("org.junit.platform:junit-platform-launcher:" + engine.getVersion()));
-    return resolved.values().stream().filter(p -> !dependencies.contains(p)).toList();
+    return resolve(List.of("org.junit.platform:junit-platform-launcher:" + engine.getVersion()))
+        .stream()
+        .map(ClasspathEntry::file)
+        .filter(p -> !dependencies.contains(p))
+        .toList();
   }
 
-  private Artifact pluginArtifact(String key) throws MojoExecutionException {
-    var artifact = pluginArtifacts.get(key);
+  private Artifact pluginArtifact() throws MojoExecutionException {
+    var artifact = pluginArtifacts.get(RUNNER);
     if (artifact == null) {
-      throw new MojoExecutionException("Plugin dependency missing: " + key);
+      throw new MojoExecutionException("Plugin dependency missing: " + RUNNER);
     }
     return artifact;
   }
 
-  private void run(Path work, List<Path> classpath, Path testClasses)
-      throws MojoExecutionException, MojoFailureException {
+  private void run(List<String> command) throws MojoExecutionException, MojoFailureException {
     try {
-      var argFile = work.resolve("java.args");
-      var lines = new ArrayList<String>();
-      lines.add("-cp");
-      lines.add(quote(joined(classpath)));
-      Files.write(argFile, lines, StandardCharsets.UTF_8);
-      var command = new ArrayList<String>();
-      command.add(Path.of(System.getProperty("java.home"), "bin", "java").toString());
-      if (argLine != null && !argLine.isBlank()) {
-        command.addAll(List.of(argLine.trim().split("\\s+")));
-      }
-      command.add("@" + argFile);
-      command.add(RUNNER_MAIN);
-      command.add(testClasses.toString());
-      command.addAll(includes);
-      testExcludes.forEach(e -> command.add("!" + e));
-      getLog().info("Running tests against " + direction().defaultClassifier() + " classes");
       var process =
           new ProcessBuilder(command)
               .directory(project.getBasedir())
@@ -171,9 +142,5 @@ public class TestMojo extends AbstractJacksonMojo {
       Thread.currentThread().interrupt();
       throw new MojoExecutionException("Interrupted while running tests", e);
     }
-  }
-
-  private static String quote(String value) {
-    return "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
   }
 }

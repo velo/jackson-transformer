@@ -1,7 +1,10 @@
 package com.marvinformatics.jackson.transformer.gradle;
 
+import com.marvinformatics.jackson.transformer.BuildContext;
+import com.marvinformatics.jackson.transformer.BuildLog.Level;
 import com.marvinformatics.jackson.transformer.Direction;
-import com.marvinformatics.jackson.transformer.JacksonTransformer;
+import com.marvinformatics.jackson.transformer.JacksonTransformation;
+import com.marvinformatics.jackson.transformer.TransformSettings;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,7 +17,6 @@ import org.gradle.api.tasks.Classpath;
 import org.gradle.api.tasks.Input;
 import org.gradle.work.DisableCachingByDefault;
 
-/// Shared settings of the transform tasks.
 @DisableCachingByDefault(because = "Abstract base type")
 public abstract class AbstractJacksonTransformTask extends DefaultTask {
 
@@ -37,28 +39,27 @@ public abstract class AbstractJacksonTransformTask extends DefaultTask {
   void transform(Path input, Path output, List<Path> extraClasspath) {
     var classpath = new ArrayList<Path>(extraClasspath);
     getLinkClasspath().getFiles().forEach(f -> classpath.add(f.toPath()));
-    var result =
-        JacksonTransformer.builder(Direction.of(getTo().get()))
-            .classpath(classpath)
+    var settings =
+        TransformSettings.builder()
+            .to(getTo().get())
             .excludes(getExcludes().get())
             .jackson2Defaults(getJackson2Defaults().get())
-            .build()
-            .transform(input, output);
-    getLogger().lifecycle(result.summary() + ": " + input.getFileName());
-    result.notes().forEach(getLogger()::warn);
-    var report = result.report();
-    if (report.hasErrors()) {
-      getLogger().error(report.format());
-      if (getFailOnLinkError().get()) {
-        throw new GradleException(
-            "Link check failed with "
-                + report.errors().size()
-                + " error(s); fix them, add excludes, or set failOnLinkError = false");
-      }
-    } else if (!report.warnings().isEmpty()) {
-      getLogger().warn(report.format());
-    } else {
-      getLogger().info(report.format());
+            .failOnLinkError(getFailOnLinkError().get())
+            .build();
+    var context =
+        BuildContext.of("failOnLinkError = false", this::log)
+            .withBaseDirectory(input.getParent());
+    new JacksonTransformation(settings, context)
+        .transform(Direction.of(settings.to()), input, output, classpath)
+        .orThrow(GradleException::new);
+  }
+
+  private void log(Level level, String message) {
+    switch (level) {
+      case DETAIL -> getLogger().info(message);
+      case INFO -> getLogger().lifecycle(message);
+      case NOTICE, WARN -> getLogger().warn(message);
+      case ERROR -> getLogger().error(message);
     }
   }
 }

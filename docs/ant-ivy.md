@@ -78,3 +78,10 @@ turns each configuration into a path, and a classifier publication carries the t
 ```
 
 The module's tests run this exact build, offline, against the local Maven repository.
+
+## ASM version
+
+The tasks depend on ASM like any library, without shading or relocating it. The `taskdef`
+classpath is yours, so put the ASM version you need on it (`asm`, `asm-commons`, `asm-tree`,
+`asm-analysis`) in place of the one Ivy resolved, for instance with an Ivy `override` rule in the
+module that builds `jackson-transformer.path`.
