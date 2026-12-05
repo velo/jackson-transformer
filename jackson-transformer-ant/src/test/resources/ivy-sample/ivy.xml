@@ -15,5 +15,6 @@
     <dependency org="org.junit.jupiter" name="junit-jupiter" rev="${junit.version}" conf="test->default"/>
     <dependency org="org.junit.platform" name="junit-platform-launcher" rev="${junit.version}" conf="test->default"/>
     <dependency org="tools.jackson.core" name="jackson-databind" rev="${jackson3.version}" conf="jackson3->default"/>
+    <override org="com.fasterxml.jackson.core" module="jackson-annotations" rev="${jackson-annotations.version}"/>
   </dependencies>
 </ivy-module>

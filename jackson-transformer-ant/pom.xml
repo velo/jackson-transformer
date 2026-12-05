@@ -59,6 +59,7 @@
             <jackson2.version>${jackson2.version}</jackson2.version>
             <jackson3.version>${jackson3.version}</jackson3.version>
             <junit.version>${junit.version}</junit.version>
+            <jackson-annotations.version>${jackson-annotations.version}</jackson-annotations.version>
           </systemPropertyVariables>
         </configuration>
       </plugin>
