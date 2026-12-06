@@ -214,7 +214,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docs-api
-          path: docs/api
+          path: |
+            docs/api
+            jackson-transformer-maven-plugin/target/classes/META-INF/maven/plugin.xml
           retention-days: 1
 
   build:
@@ -310,11 +312,10 @@ jobs:
           cache: pip
           cache-dependency-path: docs/requirements.txt
 
-      - name: Download the javadoc the docs job built
+      - name: Download the javadoc and plugin descriptor the docs job built
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: docs-api
-          path: docs/api
 
       - name: Install mike
         run: pip install -r docs/requirements.txt
