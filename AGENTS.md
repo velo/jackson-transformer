@@ -140,7 +140,9 @@ Every Maven or Gradle call is its own step. This makes it easy to see which call
 
 ## Releasing
 
-Run the full Maven, Gradle, and docs builds locally before a release. You cannot undo a release.
+Run the full Maven, Gradle, and docs builds locally before a release, and check that the `main`
+build of the commit you tag passed (`gh run list -b main -e push -L 1`); the release's `deploy` job
+refuses to run otherwise. You cannot undo a release.
 Once a version is on Central, you cannot replace it. If a release fails and nothing was published,
 you can try again. To do this, delete the release and its tag using `gh release delete
 --cleanup-tag`, then create it again. Docs for the version are published on every release. They are
