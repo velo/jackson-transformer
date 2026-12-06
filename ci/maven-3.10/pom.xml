@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.marvinformatics.jackson.ci</groupId>
+  <artifactId>maven-3.10</artifactId>
+  <version>1</version>
+  <packaging>pom</packaging>
+
+  <properties>
+    <maven.version>3.10.2</maven.version>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>org.apache.maven</groupId>
+      <artifactId>apache-maven</artifactId>
+      <version>${maven.version}</version>
+      <type>pom</type>
+    </dependency>
+  </dependencies>
+</project>

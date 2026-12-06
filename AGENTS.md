@@ -129,8 +129,8 @@ Every Maven or Gradle call is its own step. This makes it easy to see which call
     * The 3.9 floor.
     * The latest 3.x version.
     * The latest 4.x version.
-  * Each version is pinned by a one-line `ci/maven-*/Dockerfile`. These files are never built.
-    Dependabot bumps them. Only the tag in the file matters.
+  * Each version is the `maven.version` property of a tiny `ci/maven-*/pom.xml`, outside the
+    reactor. Dependabot bumps it.
   * The script `scripts/maven-its.sh` runs that version using a copy of `mvnw`.
   * The build's own wrapper stays below version 3.10, because 3.10 breaks the Central bundle.
 - Commits: `git commit -s -S -m "<single line>"`, no co-author or tool attribution.
@@ -172,7 +172,7 @@ Every version Dependabot bumps lives where Dependabot can see it. Maven plugin a
 versions are in the `<artifactId>.version` properties in the root `pom.xml`. Gradle plugin versions
 are in `jackson-transformer-gradle-plugin/build.gradle.kts` and its wrapper. Actions are pinned by
 SHA in `.github/workflows`. Docs tooling is in `docs/requirements.in`, compiled with hashes into
-`docs/requirements.txt`. The Maven versions the ITs run on are in `ci/maven-*/Dockerfile`. Keep a
+`docs/requirements.txt`. The Maven versions the ITs run on are in `ci/maven-*/pom.xml`. Keep a
 hand-written version there.
 
 `auto-merge-dependabot.yml` approves every Dependabot PR. It then queues a squash merge that waits
