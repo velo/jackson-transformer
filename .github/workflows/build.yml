@@ -138,7 +138,7 @@ jobs:
             !~/.m2/repository/com/marvinformatics/jackson
             !~/.m2/it-repository/com/marvinformatics/jackson
             !~/.m2/it-repository/com/example
-          key: maven-its-${{ runner.os }}-${{ matrix.maven }}-${{ hashFiles(format('ci/maven-{0}/Dockerfile', matrix.maven), '**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          key: maven-its-${{ runner.os }}-${{ matrix.maven }}-${{ hashFiles(format('ci/maven-{0}/pom.xml', matrix.maven), '**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
 
       - name: Install the reactor
         run: ./mvnw -B -o -T 1C install -DskipTests -Dinvoker.skip

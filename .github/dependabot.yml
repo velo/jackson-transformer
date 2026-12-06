@@ -39,7 +39,7 @@ updates:
       interval: weekly
     cooldown:
       default-days: 14
-  - package-ecosystem: docker
+  - package-ecosystem: maven
     directory: /ci/maven-3.9
     schedule:
       interval: weekly
@@ -47,9 +47,9 @@ updates:
       default-days: 14
     ignore:
       # Oldest Maven the plugin supports; only its patches are tested
-      - dependency-name: maven
+      - dependency-name: org.apache.maven:apache-maven
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-  - package-ecosystem: docker
+  - package-ecosystem: maven
     directories:
       - /ci/maven-3.10
       - /ci/maven-4

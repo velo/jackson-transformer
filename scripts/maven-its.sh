@@ -2,7 +2,7 @@
 #
 # First, ./mvnw installs the reactor. Then the Maven wrapper runs the Maven
 # plugin and extension invoker integration tests, on the Maven version a
-# ci/maven-*/Dockerfile tag names.
+# ci/maven-*/pom.xml names.
 
 set -euo pipefail
 
@@ -14,7 +14,7 @@ usage() {
 Usage: $(basename "$0") MAVEN_DIR...
 
 Runs the invoker ITs of jackson-transformer-maven-plugin on the Maven version
-each MAVEN_DIR/Dockerfile tag names, e.g. ci/maven-3.9 ci/maven-4. The wrapper
+each MAVEN_DIR/pom.xml names, e.g. ci/maven-3.9 ci/maven-4. The wrapper
 keeps each distribution in ~/.m2/wrapper/dists, and the ITs keep what they
 download in ~/.m2/it-repository, which survives clean.
 Install the reactor first: ./mvnw install -DskipTests -Dinvoker.skip
@@ -29,15 +29,13 @@ log() {
 }
 
 run_plugin_its_on_maven_of_dir() (
-  local dockerfile="${REPO_ROOT}/$1/Dockerfile"
-  local image
-  image="$(sed -n 's/^FROM //p' "${dockerfile}")"
-  if [[ -z "${image}" ]]; then
-    log "no FROM line in ${dockerfile}"
+  local pom="${REPO_ROOT}/$1/pom.xml"
+  local maven_version
+  maven_version="$(sed -n 's|.*<maven.version>\(.*\)</maven.version>.*|\1|p' "${pom}")"
+  if [[ -z "${maven_version}" ]]; then
+    log "no <maven.version> in ${pom}"
     return 2
   fi
-  local maven_version="${image#*:}"
-  maven_version="${maven_version%%-eclipse-temurin*}"
   log "running ITs on Maven ${maven_version}"
   local wrapper_dir
   wrapper_dir="$(mktemp -d)"
