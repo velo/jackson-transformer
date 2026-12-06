@@ -1,6 +1,7 @@
 # Maven plugin
 
-To bind the goals yourself, declare the plugin with executions:
+To bind the goals yourself, declare the plugin with executions. Only the modules that declare it
+are transformed:
 
 ```xml
 <plugin>

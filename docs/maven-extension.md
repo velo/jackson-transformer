@@ -13,7 +13,10 @@ Maven 3.9, 3.10 and 4 are supported; CI runs the integration tests on each.
 
 ## As a build extension
 
-Declare the plugin with `<extensions>true</extensions>`, in the parent pom to cover every module:
+Declare the plugin with `<extensions>true</extensions>` in the parent pom. Maven loads a build
+extension for the whole build, so it binds every `jar` module even when only one module's pom
+declares it. To transform only some modules, [declare executions](maven-plugin.md) in those
+modules instead.
 
 ```xml title="pom.xml"
 <build>
