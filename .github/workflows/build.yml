@@ -210,7 +210,6 @@ jobs:
         run: mkdocs build --strict
 
       - name: Upload the javadoc for publish-docs
-        if: github.event_name == 'push' || github.event_name == 'release'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: docs-api
@@ -219,22 +218,52 @@ jobs:
             jackson-transformer-maven-plugin/target/classes/META-INF/maven/plugin.xml
           retention-days: 1
 
+  docs-handoff:
+    needs: docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
+
+      - name: Download what the docs job hands to publish-docs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: docs-api
+
+      - name: Install MkDocs
+        run: pip install -r docs/requirements.txt
+
+      - name: Build the site from only those files, as publish-docs does
+        run: mkdocs build --strict
+
   build:
     if: always()
-    needs: [test, maven-its, gradle]
+    needs: [test, maven-its, gradle, docs-handoff]
     runs-on: ubuntu-latest
     steps:
-      - name: Require the tests, every Maven version and the Gradle plugin to pass
+      - name: Require the tests, every Maven version, the Gradle plugin and the docs handoff to pass
         run: >-
           test "${{ needs.test.result }}" = success
           && test "${{ needs.maven-its.result }}" = success
           && test "${{ needs.gradle.result }}" = success
+          && test "${{ needs.docs-handoff.result }}" = success
 
   deploy:
     if: github.event_name != 'pull_request' && github.event_name != 'workflow_dispatch'
     needs: [build, docs]
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -248,6 +277,14 @@ jobs:
         run: |
           [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]] || { echo "::error::release tag $TAG is not vMAJOR.MINOR.PATCH[-prerelease]"; exit 1; }
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::release tag $TAG does not point at a commit on main"; exit 1; }
+
+      - name: Require a green main build of the tagged commit
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh run list --workflow build.yml --event push --commit "$GITHUB_SHA" --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')
+          (( passed > 0 )) || { echo "::error::no passing push build on main for $GITHUB_SHA; fix or rerun it before releasing"; exit 1; }
 
       - name: Setup build environment
         uses: ./.github/actions/setup-build
