@@ -851,7 +851,10 @@
 majors fails and asks you to set <code>to</code>.</p>
 <p>Maven 3.9, 3.10 and 4 are supported; CI runs the integration tests on each.</p>
 <h2 id="as-a-build-extension">As a build extension<a class="headerlink" href="#as-a-build-extension" title="Permanent link">&para;</a></h2>
-<p>Declare the plugin with <code>&lt;extensions&gt;true&lt;/extensions&gt;</code>, in the parent pom to cover every module:</p>
+<p>Declare the plugin with <code>&lt;extensions&gt;true&lt;/extensions&gt;</code> in the parent pom. Maven loads a build
+extension for the whole build, so it binds every <code>jar</code> module even when only one module's pom
+declares it. To transform only some modules, <a href="../maven-plugin/">declare executions</a> in those
+modules instead.</p>
 <div class="highlight"><span class="filename">pom.xml</span><pre><span></span><code><span class="nt">&lt;build&gt;</span>
 <span class="w">  </span><span class="nt">&lt;plugins&gt;</span>
 <span class="w">    </span><span class="nt">&lt;plugin&gt;</span>

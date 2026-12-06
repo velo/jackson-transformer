@@ -797,7 +797,8 @@
 
 
 <h1 id="maven-plugin">Maven plugin<a class="headerlink" href="#maven-plugin" title="Permanent link">&para;</a></h1>
-<p>To bind the goals yourself, declare the plugin with executions:</p>
+<p>To bind the goals yourself, declare the plugin with executions. Only the modules that declare it
+are transformed:</p>
 <div class="highlight"><pre><span></span><code><span class="nt">&lt;plugin&gt;</span>
 <span class="w">  </span><span class="nt">&lt;groupId&gt;</span>com.marvinformatics.jackson<span class="nt">&lt;/groupId&gt;</span>
 <span class="w">  </span><span class="nt">&lt;artifactId&gt;</span>jackson-transformer-maven-plugin<span class="nt">&lt;/artifactId&gt;</span>
