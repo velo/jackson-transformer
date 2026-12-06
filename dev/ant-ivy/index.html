@@ -641,33 +641,6 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../flink-case-study/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Case study: Flink operator
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
     
     
     
@@ -682,10 +655,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
             
   
   
@@ -703,8 +676,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -872,22 +845,22 @@
 <tr>
 <td><code>input</code>, <code>output</code></td>
 <td>transform</td>
-<td>jar or class directory</td>
+<td>a jar file or a folder of classes</td>
 </tr>
 <tr>
 <td><code>classes</code>, <code>testclasses</code></td>
 <td>test</td>
-<td>compiled main and test classes</td>
+<td>the compiled main classes and test classes</td>
 </tr>
 <tr>
 <td><code>classpath</code> / <code>classpathref</code></td>
 <td>both</td>
-<td>your own classpath: it decides the direction, and its non-Jackson jars back the link check and the tests</td>
+<td>your own classpath: it decides the direction. Its non-Jackson jars back the link check and the tests</td>
 </tr>
 <tr>
 <td><code>targetclasspath</code> / <code>targetclasspathref</code></td>
 <td>both</td>
-<td>the other major's Jackson jars, which replace yours</td>
+<td>the Jackson jars from the other major version; they replace yours for <code>transform</code>, and they come first during <code>test</code></td>
 </tr>
 <tr>
 <td><code>to</code></td>
@@ -897,17 +870,17 @@
 <tr>
 <td><code>excludes</code></td>
 <td>both</td>
-<td>comma-separated class globs whose link errors only warn</td>
+<td>a comma-separated list of class patterns. If these have link errors, the tool only shows a warning</td>
 </tr>
 <tr>
 <td><code>jackson2defaults</code>, <code>failonlinkerror</code></td>
 <td>both</td>
-<td>as for Maven</td>
+<td>works the same way as in Maven</td>
 </tr>
 <tr>
-<td><code>includes</code>, <code>argline</code>, <code>workdir</code></td>
+<td><code>includes</code>, <code>testexcludes</code>, <code>argline</code>, <code>workdir</code></td>
 <td>test</td>
-<td>test class regexes, JVM arguments of the fork, output directory</td>
+<td>test class regexes to run or skip, JVM arguments for the fork, and the output folder</td>
 </tr>
 </tbody>
 </table>

@@ -432,10 +432,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#as-a-core-extension" class="md-nav__link">
+  <a href="#as-a-build-extension" class="md-nav__link">
     <span class="md-ellipsis">
       
-        As a core extension
+        As a build extension
       
     </span>
   </a>
@@ -443,10 +443,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#as-a-build-extension" class="md-nav__link">
+  <a href="#without-a-pom-change" class="md-nav__link">
     <span class="md-ellipsis">
       
-        As a build extension
+        Without a pom change
       
     </span>
   </a>
@@ -652,33 +652,6 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../flink-case-study/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Case study: Flink operator
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
     
     
     
@@ -693,10 +666,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
             
   
   
@@ -714,8 +687,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -815,10 +788,10 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
-  <a href="#as-a-core-extension" class="md-nav__link">
+  <a href="#as-a-build-extension" class="md-nav__link">
     <span class="md-ellipsis">
       
-        As a core extension
+        As a build extension
       
     </span>
   </a>
@@ -826,10 +799,10 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#as-a-build-extension" class="md-nav__link">
+  <a href="#without-a-pom-change" class="md-nav__link">
     <span class="md-ellipsis">
       
-        As a build extension
+        Without a pom change
       
     </span>
   </a>
@@ -876,8 +849,24 @@
 </ul>
 <p>A module without <code>jackson-core</code> or <code>jackson-databind</code> is skipped quietly. A module with both
 majors fails and asks you to set <code>to</code>.</p>
-<h2 id="as-a-core-extension">As a core extension<a class="headerlink" href="#as-a-core-extension" title="Permanent link">&para;</a></h2>
-<p>The extension then applies to the whole build and needs no change to any pom:</p>
+<p>Maven 3.9, 3.10 and 4 are supported; CI runs the integration tests on each.</p>
+<h2 id="as-a-build-extension">As a build extension<a class="headerlink" href="#as-a-build-extension" title="Permanent link">&para;</a></h2>
+<p>Declare the plugin with <code>&lt;extensions&gt;true&lt;/extensions&gt;</code>, in the parent pom to cover every module:</p>
+<div class="highlight"><span class="filename">pom.xml</span><pre><span></span><code><span class="nt">&lt;build&gt;</span>
+<span class="w">  </span><span class="nt">&lt;plugins&gt;</span>
+<span class="w">    </span><span class="nt">&lt;plugin&gt;</span>
+<span class="w">      </span><span class="nt">&lt;groupId&gt;</span>com.marvinformatics.jackson<span class="nt">&lt;/groupId&gt;</span>
+<span class="w">      </span><span class="nt">&lt;artifactId&gt;</span>jackson-transformer-maven-plugin<span class="nt">&lt;/artifactId&gt;</span>
+<span class="w">      </span><span class="nt">&lt;version&gt;</span>VERSION<span class="nt">&lt;/version&gt;</span>
+<span class="w">      </span><span class="nt">&lt;extensions&gt;</span>true<span class="nt">&lt;/extensions&gt;</span>
+<span class="w">    </span><span class="nt">&lt;/plugin&gt;</span>
+<span class="w">  </span><span class="nt">&lt;/plugins&gt;</span>
+<span class="nt">&lt;/build&gt;</span>
+</code></pre></div>
+<p>A module whose pom already declares executions of the plugin keeps them, and nothing is added
+to it.</p>
+<h2 id="without-a-pom-change">Without a pom change<a class="headerlink" href="#without-a-pom-change" title="Permanent link">&para;</a></h2>
+<p>As a core extension the plugin applies to the whole build, and no pom changes:</p>
 <div class="highlight"><span class="filename">.mvn/extensions.xml</span><pre><span></span><code><span class="nt">&lt;extensions&gt;</span>
 <span class="w">  </span><span class="nt">&lt;extension&gt;</span>
 <span class="w">    </span><span class="nt">&lt;groupId&gt;</span>com.marvinformatics.jackson<span class="nt">&lt;/groupId&gt;</span>
@@ -886,16 +875,6 @@ majors fails and asks you to set <code>to</code>.</p>
 <span class="w">  </span><span class="nt">&lt;/extension&gt;</span>
 <span class="nt">&lt;/extensions&gt;</span>
 </code></pre></div>
-<h2 id="as-a-build-extension">As a build extension<a class="headerlink" href="#as-a-build-extension" title="Permanent link">&para;</a></h2>
-<div class="highlight"><pre><span></span><code><span class="nt">&lt;plugin&gt;</span>
-<span class="w">  </span><span class="nt">&lt;groupId&gt;</span>com.marvinformatics.jackson<span class="nt">&lt;/groupId&gt;</span>
-<span class="w">  </span><span class="nt">&lt;artifactId&gt;</span>jackson-transformer-maven-plugin<span class="nt">&lt;/artifactId&gt;</span>
-<span class="w">  </span><span class="nt">&lt;version&gt;</span>VERSION<span class="nt">&lt;/version&gt;</span>
-<span class="w">  </span><span class="nt">&lt;extensions&gt;</span>true<span class="nt">&lt;/extensions&gt;</span>
-<span class="nt">&lt;/plugin&gt;</span>
-</code></pre></div>
-<p>A module whose pom already declares executions of the plugin keeps them, and nothing is added
-to it.</p>
 <h2 id="opting-out">Opting out<a class="headerlink" href="#opting-out" title="Permanent link">&para;</a></h2>
 <table>
 <thead>
@@ -921,7 +900,30 @@ to it.</p>
 </table>
 <p>Set them in a module's <code>&lt;properties&gt;</code> or with <code>-D</code> on the command line. Every
 <a href="../maven-plugin/">plugin parameter</a> still works as a user property, for example
-<code>-Djackson-transformer.jackson2Defaults=true</code>.</p>
+<code>-Djackson-transformer.jackson2Defaults=true</code>. List parameters take a comma-separated value, so
+a build can be tuned without a pom:</p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>jackson-transformer.excludes</code></td>
+<td>class globs whose link errors only warn, e.g. <code>org/example/**/Legacy*</code></td>
+</tr>
+<tr>
+<td><code>jackson-transformer.includes</code></td>
+<td>test class name regexes to run, instead of the Surefire defaults</td>
+</tr>
+<tr>
+<td><code>jackson-transformer.testExcludes</code></td>
+<td>test class name regexes not to run against the transformed classes</td>
+</tr>
+</tbody>
+</table>
 
 
 

@@ -13,7 +13,7 @@
         <link rel="canonical" href="https://velo.github.io/jackson-transformer/dev/reference/maven-goals/">
       
       
-        <link rel="prev" href="../../flink-case-study/">
+        <link rel="prev" href="../../limitations/">
       
       
         <link rel="next" href="../api/">
@@ -568,33 +568,6 @@
       
   
   
-  
-  
-    <li class="md-nav__item">
-      <a href="../../flink-case-study/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Case study: Flink operator
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
     
   
   
@@ -613,10 +586,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" checked>
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" checked>
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
             
   
   
@@ -634,8 +607,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="true">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -868,9 +841,9 @@
 </tr>
 <tr>
 <td><code>excludes</code></td>
+<td><code>jackson-transformer.excludes</code></td>
 <td></td>
-<td></td>
-<td>Class name globs (<code>**</code> spans packages) whose link errors only warn.</td>
+<td>Class name globs (<code>**</code> spans packages, <code>.</code> or <code>/</code> separates them) whose link errors only warn; comma-separated as a user property.</td>
 </tr>
 <tr>
 <td><code>failOnLinkError</code></td>
@@ -880,9 +853,9 @@
 </tr>
 <tr>
 <td><code>includes</code></td>
+<td><code>jackson-transformer.includes</code></td>
 <td></td>
-<td></td>
-<td>Class name regular expressions of the tests to run; defaults to JUnit's standard pattern.</td>
+<td>Class name regular expressions of the tests to run; defaults to JUnit's standard pattern; comma-separated as a user property.</td>
 </tr>
 <tr>
 <td><code>jackson2Defaults</code></td>
@@ -921,6 +894,12 @@
 <td>Skip only the tests against transformed classes.</td>
 </tr>
 <tr>
+<td><code>testExcludes</code></td>
+<td><code>jackson-transformer.testExcludes</code></td>
+<td></td>
+<td>Class name regular expressions of tests not to run against the transformed classes, such as tests that bind a library still on the source major; comma-separated as a user property.</td>
+</tr>
+<tr>
 <td><code>testFailureIgnore</code></td>
 <td><code>jackson-transformer.testFailureIgnore</code></td>
 <td><code>false</code></td>
@@ -955,9 +934,9 @@
 </tr>
 <tr>
 <td><code>excludes</code></td>
+<td><code>jackson-transformer.excludes</code></td>
 <td></td>
-<td></td>
-<td>Class name globs (<code>**</code> spans packages) whose link errors only warn.</td>
+<td>Class name globs (<code>**</code> spans packages, <code>.</code> or <code>/</code> separates them) whose link errors only warn; comma-separated as a user property.</td>
 </tr>
 <tr>
 <td><code>failOnLinkError</code></td>

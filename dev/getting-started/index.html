@@ -580,33 +580,6 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../flink-case-study/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Case study: Flink operator
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
     
     
     
@@ -621,10 +594,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
             
   
   
@@ -642,8 +615,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -755,16 +728,21 @@
 
 
 <h1 id="getting-started">Getting started<a class="headerlink" href="#getting-started" title="Permanent link">&para;</a></h1>
-<p>This example takes a library on Jackson 2 and also ships it for Jackson 3. Add one file to the
-Maven build:</p>
-<div class="highlight"><span class="filename">.mvn/extensions.xml</span><pre><span></span><code><span class="nt">&lt;extensions&gt;</span>
-<span class="w">  </span><span class="nt">&lt;extension&gt;</span>
-<span class="w">    </span><span class="nt">&lt;groupId&gt;</span>com.marvinformatics.jackson<span class="nt">&lt;/groupId&gt;</span>
-<span class="w">    </span><span class="nt">&lt;artifactId&gt;</span>jackson-transformer-maven-plugin<span class="nt">&lt;/artifactId&gt;</span>
-<span class="w">    </span><span class="nt">&lt;version&gt;</span>VERSION<span class="nt">&lt;/version&gt;</span>
-<span class="w">  </span><span class="nt">&lt;/extension&gt;</span>
-<span class="nt">&lt;/extensions&gt;</span>
+<p>This example takes a library on Jackson 2 and also ships it for Jackson 3. Add the plugin as a
+build extension:</p>
+<div class="highlight"><span class="filename">pom.xml</span><pre><span></span><code><span class="nt">&lt;build&gt;</span>
+<span class="w">  </span><span class="nt">&lt;plugins&gt;</span>
+<span class="w">    </span><span class="nt">&lt;plugin&gt;</span>
+<span class="w">      </span><span class="nt">&lt;groupId&gt;</span>com.marvinformatics.jackson<span class="nt">&lt;/groupId&gt;</span>
+<span class="w">      </span><span class="nt">&lt;artifactId&gt;</span>jackson-transformer-maven-plugin<span class="nt">&lt;/artifactId&gt;</span>
+<span class="w">      </span><span class="nt">&lt;version&gt;</span>VERSION<span class="nt">&lt;/version&gt;</span>
+<span class="w">      </span><span class="nt">&lt;extensions&gt;</span>true<span class="nt">&lt;/extensions&gt;</span>
+<span class="w">    </span><span class="nt">&lt;/plugin&gt;</span>
+<span class="w">  </span><span class="nt">&lt;/plugins&gt;</span>
+<span class="nt">&lt;/build&gt;</span>
 </code></pre></div>
+<p>To try it without changing the pom, list the same plugin in <code>.mvn/extensions.xml</code> instead; see
+<a href="../maven-extension/#without-a-pom-change">Maven extension</a>.</p>
 <p>Then build as usual:</p>
 <div class="highlight"><pre><span></span><code>./mvnw<span class="w"> </span>install
 </code></pre></div>
@@ -791,7 +769,8 @@ Maven build:</p>
    Jackson 3. A project that uses 3.x gets a <code>jackson2</code> jar instead.</li>
 <li><strong>Transforms and link-checks</strong> the jar against the other major's Jackson. If any reference
    cannot be resolved, the build fails. A class that is only half migrated never ships.</li>
-<li><strong>Runs your tests</strong> against the transformed classes with the other major on the classpath.</li>
+<li><strong>Runs your tests</strong> against the transformed classes with the other major added to the test
+   classpath. Your own Jackson stays, so a test library still on it keeps working.</li>
 </ol>
 <p>When the link check fails, read <a href="../how-it-works/#4-link-check">How it works</a> and
 <a href="../limitations/">Limitations</a>. You can fix the code, exclude a class that never runs, or set

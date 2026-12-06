@@ -509,6 +509,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#asm-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ASM version
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -641,33 +652,6 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../flink-case-study/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Case study: Flink operator
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
     
     
     
@@ -682,10 +666,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
             
   
   
@@ -703,8 +687,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -825,6 +809,17 @@
   
 </li>
       
+        <li class="md-nav__item">
+  <a href="#asm-version" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ASM version
+      
+    </span>
+  </a>
+  
+</li>
+      
     </ul>
   
 </nav>
@@ -882,7 +877,7 @@
 <tr>
 <td><code>jacksonTest</code></td>
 <td><code>check</code></td>
-<td>a <code>Test</code> task over the transformed test classes and the other major's runtime classpath</td>
+<td>a <code>Test</code> task over the transformed test classes, with the other major's Jackson added to the test runtime classpath</td>
 </tr>
 </tbody>
 </table>
@@ -897,7 +892,26 @@ The <code>jacksonTransformer</code> extension holds the overrides:</p>
 <span class="w">    </span><span class="n">failOnLinkError</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="kc">true</span>
 <span class="p">}</span>
 </code></pre></div>
+<p>The <code>excludes</code> setting also reads the <code>jackson-transformer.excludes</code> Gradle property, as a
+comma-separated list. For example, you can run <code>./gradlew build
+-Pjackson-transformer.excludes=org/example/**/Legacy*</code> without changing your build script. The
+<code>jacksonTest</code> task keeps your own Jackson next to the other major. This means a test library still
+using your Jackson keeps working. You can filter tests out of it just like any other <code>Test</code> task.</p>
 <p>The <a href="../reference/api/">javadoc</a> documents the extension and the task types.</p>
+<h2 id="asm-version">ASM version<a class="headerlink" href="#asm-version" title="Permanent link">&para;</a></h2>
+<p>The plugin depends on ASM like any other library. It does not shade or relocate it. If another
+plugin on the build classpath needs a different ASM version, constrain it where the plugin is
+loaded: <code>settings.gradle.kts</code> for the settings plugin, otherwise the root <code>build.gradle.kts</code>:</p>
+<div class="highlight"><pre><span></span><code><span class="n">buildscript</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="n">dependencies</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="n">constraints</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="n">listOf</span><span class="p">(</span><span class="s">"asm"</span><span class="p">,</span><span class="w"> </span><span class="s">"asm-commons"</span><span class="p">,</span><span class="w"> </span><span class="s">"asm-tree"</span><span class="p">,</span><span class="w"> </span><span class="s">"asm-analysis"</span><span class="p">).</span><span class="na">forEach</span><span class="w"> </span><span class="p">{</span>
+<span class="w">                </span><span class="n">classpath</span><span class="p">(</span><span class="s">"org.ow2.asm:</span><span class="si">$</span><span class="n">it</span><span class="s">"</span><span class="p">)</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">version</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">strictly</span><span class="p">(</span><span class="s">"9.9"</span><span class="p">)</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+<span class="w">            </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
 
 
 

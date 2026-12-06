@@ -578,33 +578,6 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="flink-case-study/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Case study: Flink operator
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
     
     
     
@@ -619,10 +592,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
             
   
   
@@ -640,8 +613,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -754,7 +727,8 @@
 
 <h1 id="jackson-transformer">Jackson Transformer<a class="headerlink" href="#jackson-transformer" title="Permanent link">&para;</a></h1>
 <p>Jackson Transformer turns classes and jars compiled against <strong>Jackson 2</strong> into <strong>Jackson 3</strong>
-ones, and back. It works the way Eclipse Transformer turns a <code>javax</code> jar into a <code>jakarta</code> one.
+ones, and back. It exists so a library can support both Jackson majors without maintaining two
+code bases. It works the way Eclipse Transformer turns a <code>javax</code> jar into a <code>jakarta</code> one.
 Your project keeps building against the Jackson it uses today and also publishes a jar for the
 other major, for example <code>my-lib-1.0-jackson3.jar</code>. It can also run your existing unit tests
 against that jar to prove it works.</p>
@@ -771,7 +745,7 @@ classpath decides which.</p>
 <tbody>
 <tr>
 <td><a href="maven-extension/">Maven, as an extension</a></td>
-<td>one line in <code>.mvn/extensions.xml</code>, no pom change</td>
+<td>the plugin with <code>&lt;extensions&gt;true&lt;/extensions&gt;</code>, or <code>.mvn/extensions.xml</code> without a pom change</td>
 </tr>
 <tr>
 <td><a href="maven-plugin/">Maven, as a plugin</a></td>

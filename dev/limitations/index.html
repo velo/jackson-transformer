@@ -16,7 +16,7 @@
         <link rel="prev" href="../how-it-works/">
       
       
-        <link rel="next" href="../flink-case-study/">
+        <link rel="next" href="../reference/maven-goals/">
       
       
         
@@ -580,33 +580,6 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../flink-case-study/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Case study: Flink operator
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
     
     
     
@@ -621,10 +594,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
             
   
   
@@ -642,8 +615,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -757,17 +730,25 @@
 <h1 id="limitations">Limitations<a class="headerlink" href="#limitations" title="Permanent link">&para;</a></h1>
 <ul>
 <li><strong>Only what the table and the fallbacks cover is rewritten.</strong> Everything else is reported by
-  the link check, never guessed. One example: Jackson 3 replaced the <code>ObjectMapper</code> mutators
-  (<code>configure</code>, <code>registerModule</code>, <code>setSerializationInclusion</code>, …) with builders. Calls to them
-  are reported, not rewritten.</li>
+  the link check, never guessed.</li>
+<li><strong>A mutated mapper is rebuilt only where it can be stored back.</strong> A mutator called on a
+  method parameter, on a <code>final</code> field of another class, on another object's field or on an
+  interface constant outside its initializer stays a link error. <code>setVisibility</code>, <code>setMixIns</code>
+  and the other mutators without a builder method of the same shape are not rewritten. A reader,
+  writer or alias taken from the mapper before the call keeps the old configuration; the build
+  notes an alias held in another local variable.</li>
+<li><strong>Call sites are rewritten only in Java 8 or newer class files.</strong> Older classes are renamed to
+  the target packages, but their calls are left as they are and the link check reports them. A
+  rewrite adds <code>private static</code> helper methods, which older class files cannot hold in an
+  interface.</li>
 <li><strong>Jackson 3 exceptions are unchecked.</strong> Code that caught <code>IOException</code> to handle a Jackson
   failure still links, but it no longer catches the failure.</li>
 <li><strong>Dependencies are not transformed.</strong> A library your project uses that is itself compiled
   against Jackson 2 stays as it is. Transform it with the CLI first.</li>
 <li><strong>3 → 2 is experimental.</strong> It reads the same table backwards. A collection that was turned
   into an iterator is a snapshot, not a live view of the node.</li>
-<li><strong>Some methods have no equivalent.</strong> <code>ObjectMapper.readTree(URL)</code>, for example, does not exist
-  in Jackson 3. The link check names the method; fix the code or exclude the class.</li>
+<li><strong>Some methods have no equivalent.</strong> The link check names the method; fix the code or exclude
+  the class.</li>
 </ul>
 
 

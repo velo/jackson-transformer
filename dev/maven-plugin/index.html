@@ -630,33 +630,6 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../flink-case-study/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Case study: Flink operator
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
     
     
     
@@ -671,10 +644,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
             
   
   
@@ -692,8 +665,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -852,12 +825,15 @@
 <h2 id="how-test-works">How <code>test</code> works<a class="headerlink" href="#how-test-works" title="Permanent link">&para;</a></h2>
 <ol>
 <li><code>test</code> transforms <code>target/classes</code> and <code>target/test-classes</code>.</li>
-<li>It swaps each Jackson dependency on the test classpath for its other-major counterpart.
-   Jackson 3 has <code>jackson-datatype-jsr310</code> and <code>-jdk8</code> built in, so those are dropped.</li>
+<li>It adds the other-major counterpart of each Jackson dependency to the test classpath. It puts
+   these ahead of your own Jackson, which stays. Because the majors use different packages, a test
+   library still on your major keeps working. Jackson 3 already includes <code>jackson-datatype-jsr310</code>
+   and <code>-jdk8</code>, so those do not have a counterpart.</li>
 <li>It forks a JVM and runs the tests on the JUnit Platform, with a launcher that matches your
    <code>junit-platform-engine</code>.</li>
 </ol>
-<p>The tests must run on the JUnit Platform (JUnit 5 or 6).</p>
+<p>The tests must run on the JUnit Platform (JUnit 5 or 6). <code>includes</code> and <code>testExcludes</code> take
+test class name regular expressions, for a test that cannot run against the other major.</p>
 <p>Every goal and parameter is listed in the <a href="../reference/maven-goals/">goal reference</a>.</p>
 
 

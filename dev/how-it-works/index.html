@@ -599,6 +599,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#mapper-mutators" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mapper mutators
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#3-defaults" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -672,33 +683,6 @@
   
   
   
-    <li class="md-nav__item">
-      <a href="../flink-case-study/" class="md-nav__link">
-        
-  
-  
-  <span class="md-ellipsis">
-    
-  
-    Case study: Flink operator
-  
-
-    
-  </span>
-  
-  
-
-      </a>
-    </li>
-  
-
-    
-      
-      
-  
-  
-  
-  
     
     
     
@@ -713,10 +697,10 @@
       
         
         
-        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
         
           
-          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="">
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="">
             
   
   
@@ -734,8 +718,8 @@
             <span class="md-nav__icon md-icon"></span>
           </label>
         
-        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
-          <label class="md-nav__title" for="__nav_7">
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
             <span class="md-nav__icon md-icon"></span>
             
   
@@ -857,6 +841,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#mapper-mutators" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mapper mutators
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#3-defaults" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -939,7 +934,54 @@ reads the same table backwards. A rule marked <code>&gt;</code> only applies fro
   overload is used, with a cast where needed.</li>
 <li>An override of a method that is <code>final</code> in the target is renamed, for example <code>asText()</code> →
   <code>asString()</code>.</li>
+<li>Jackson 3 dropped <code>readTree(URL)</code>, <code>readValue(URL, …)</code> and <code>readValues(URL, …)</code> on a mapper or
+  reader. These calls read from <code>url.openStream()</code> instead. A private helper function closes the
+  stream. However, for <code>readValues</code>, the iterator keeps the stream open to continue reading.</li>
 </ul>
+<h2 id="mapper-mutators">Mapper mutators<a class="headerlink" href="#mapper-mutators" title="Permanent link">&para;</a></h2>
+<p>Jackson 3 mappers are immutable: they cannot be changed after they are made. Methods like
+<code>registerModule</code>, <code>configure</code>, <code>enable</code>, <code>disable</code>, <code>setSerializationInclusion</code>, and
+<code>setPropertyNamingStrategy</code> are no longer on the mapper itself. These methods, along with the other
+setters listed as <code>rebuild&gt;</code> rules, have moved to the builder.</p>
+<p>From 2 to 3, a call such as <code>mapper.registerModule(m)</code> becomes a private helper. That helper runs
+<code>mapper.rebuild().addModule(m).build()</code>. The result is then stored back where the mapper came from:</p>
+<table>
+<thead>
+<tr>
+<th>Receiver</th>
+<th>Rewritten</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a local variable (not a parameter)</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>a field of this class, <code>this.mapper</code> or static</td>
+<td>yes; a <code>final</code> one loses <code>final</code>, with a note</td>
+</tr>
+<tr>
+<td><code>new ObjectMapper()…</code> chained</td>
+<td>yes, nothing to store</td>
+</tr>
+<tr>
+<td>the result of a method call</td>
+<td>yes, with a note that the original is unchanged</td>
+</tr>
+<tr>
+<td>a parameter, another object's field, a <code>final</code> field of another class</td>
+<td>no, the link check reports it</td>
+</tr>
+<tr>
+<td>an interface constant, outside the interface's initializer</td>
+<td>no, the link check reports it</td>
+</tr>
+</tbody>
+</table>
+<p>If you take a reader, writer, or alias from the mapper before the call, it will keep the old
+configuration. Any other reference to that same mapper will also keep the old configuration. The
+build notes an alias held in another local variable.</p>
 <h2 id="3-defaults">3. Defaults<a class="headerlink" href="#3-defaults" title="Permanent link">&para;</a></h2>
 <p><code>new ObjectMapper()</code> has different defaults in Jackson 3; for example, properties are sorted
 alphabetically. By default this is reported as a note. With <code>jackson2Defaults</code>, the call is
