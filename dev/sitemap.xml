@@ -2,82 +2,82 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/ant-ivy/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/cli/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/getting-started/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/gradle/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/how-it-works/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/limitations/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/maven-extension/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/maven-plugin/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/api/ant/legal/dejavufonts/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/api/ant/legal/jquery/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/api/ant/legal/jqueryUI/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/api/core/legal/dejavufonts/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/api/core/legal/jquery/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/api/core/legal/jqueryUI/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/api/gradle-plugin/legal/dejavufonts/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/api/gradle-plugin/legal/jquery/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/api/gradle-plugin/legal/jqueryUI/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/reference/api/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
     <url>
          <loc>https://velo.github.io/jackson-transformer/dev/reference/maven-goals/</loc>
-         <lastmod>2026-12-06</lastmod>
+         <lastmod>2026-12-08</lastmod>
     </url>
 </urlset>
