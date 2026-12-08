@@ -40,13 +40,15 @@ updates:
     cooldown:
       default-days: 14
   - package-ecosystem: maven
-    directory: /ci/maven-3.9
+    directories:
+      - /ci/maven-3.8
+      - /ci/maven-3.9
     schedule:
       interval: weekly
     cooldown:
       default-days: 14
     ignore:
-      # Oldest Maven the plugin supports; only its patches are tested
+      # Each pinned Maven line only takes its own patches
       - dependency-name: org.apache.maven:apache-maven
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: maven

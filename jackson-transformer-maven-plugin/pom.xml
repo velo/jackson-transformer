@@ -14,7 +14,7 @@
   <description>Attaches a Jackson 3 (or Jackson 2) classifier jar and runs the project's tests against it.</description>
 
   <prerequisites>
-    <maven>3.9.0</maven>
+    <maven>3.8.1</maven>
   </prerequisites>
 
   <properties>
@@ -83,18 +83,6 @@
         <configuration>
           <goalPrefix>jackson-transformer</goalPrefix>
         </configuration>
-      </plugin>
-      <plugin>
-        <groupId>org.eclipse.sisu</groupId>
-        <artifactId>sisu-maven-plugin</artifactId>
-        <version>${sisu-maven-plugin.version}</version>
-        <executions>
-          <execution>
-            <goals>
-              <goal>main-index</goal>
-            </goals>
-          </execution>
-        </executions>
       </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

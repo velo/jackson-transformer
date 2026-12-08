@@ -55,7 +55,7 @@ Never `cd`; use absolute paths, `mvnw -f`, `gradlew -p`.
 ./mvnw spotless:apply                               # format Java (google-java-format) and poms
 ./mvnw -B -Prelease -Dgpg.skip verify               # check sources/javadoc jars build
 ./jackson-transformer-gradle-plugin/gradlew -p jackson-transformer-gradle-plugin build
-scripts/maven-its.sh ci/maven-3.9 ci/maven-3.10 ci/maven-4  # invoker ITs per Maven, via mvnw
+scripts/maven-its.sh ci/maven-3.8 ci/maven-3.9 ci/maven-3.10 ci/maven-4  # invoker ITs per Maven, via mvnw
 ```
 
 The script needs `./mvnw install` first.
@@ -123,10 +123,13 @@ Every Maven or Gradle call is its own step. This makes it easy to see which call
   `.mvn/extensions.xml` instead.
 - Maven support:
   * The plugin compiles against the Maven API in `maven.version`. This version might change.
-  * It declares at least Maven 3.9.0 (set in `<prerequisites>`, which becomes
+  * It declares at least Maven 3.8.1 (set in `<prerequisites>`, which becomes
     `requiredMavenVersion`).
+  * The lifecycle participant is registered in `META-INF/plexus/components.xml`, not with
+    `@Named`: the Sisu in Maven 3.8 cannot read Java 17 class files and silently skips them.
   * The `maven-its` CI matrix runs the invoker ITs on:
-    * The 3.9 floor.
+    * The 3.8 floor (Maven 3.8.8 is what the Flink operator image builds with).
+    * The latest 3.9 version.
     * The latest 3.x version.
     * The latest 4.x version.
   * Each version is the `maven.version` property of a tiny `ci/maven-*/pom.xml`, outside the

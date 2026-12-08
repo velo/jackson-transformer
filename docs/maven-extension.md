@@ -9,7 +9,7 @@ As an extension, the plugin binds itself to every `jar` module of the build:
 A module without `jackson-core` or `jackson-databind` is skipped quietly. A module with both
 majors fails and asks you to set `to`.
 
-Maven 3.9, 3.10 and 4 are supported; CI runs the integration tests on each.
+Maven 3.8, 3.9, 3.10 and 4 are supported; CI runs the integration tests on each.
 
 ## As a build extension
 
