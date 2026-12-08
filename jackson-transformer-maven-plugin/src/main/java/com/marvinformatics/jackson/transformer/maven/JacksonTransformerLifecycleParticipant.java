@@ -3,8 +3,6 @@ package com.marvinformatics.jackson.transformer.maven;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.Properties;
-import javax.inject.Named;
-import javax.inject.Singleton;
 import org.apache.maven.AbstractMavenLifecycleParticipant;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.model.Plugin;
@@ -14,8 +12,6 @@ import org.codehaus.plexus.util.xml.Xpp3Dom;
 
 /// Binds `transform` to `package` and `test` to `verify` in every jar module, when the plugin is
 /// loaded as a core or build extension; modules without Jackson are skipped when the goals run.
-@Named("jackson-transformer")
-@Singleton
 public class JacksonTransformerLifecycleParticipant extends AbstractMavenLifecycleParticipant {
 
   static final String SKIP = "jackson-transformer.skip";

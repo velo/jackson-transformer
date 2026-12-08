@@ -92,7 +92,7 @@ For example:
 `-Djackson-transformer.excludes=com/example/legacy/**` or
 `-Djackson-transformer.testExcludes=.*KubeApiTest`
 
-Maven 3.9, 3.10, and 4 are supported and tested.
+Maven 3.8, 3.9, 3.10, and 4 are supported and tested.
 
 ## Maven plugin
 
